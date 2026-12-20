@@ -1,0 +1,32 @@
+# Replace {$PORTFOLIO_DOMAIN} with your domain or DuckDNS subdomain (e.g., pradeep-twin.duckdns.org)
+# Caddy automatically provisions Let's Encrypt TLS certificates for HTTPS + WSS (required for browser mic access).
+{$PORTFOLIO_DOMAIN::80} {
+    encode gzip zstd
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    # Unbuffered Server-Sent Events stream
+    @sse path /events*
+    handle @sse {
+        reverse_proxy portfolio:8000 {
+            flush_interval -1
+            transport http {
+                read_timeout 0
+            }
+        }
+    }
+
+    # WebSocket audio stream + standard HTTP routes
+    handle {
+        reverse_proxy portfolio:8000 {
+            transport http {
+                read_timeout 3600s
+                write_timeout 3600s
+            }
+        }
+    }
+}

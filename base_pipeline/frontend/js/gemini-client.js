@@ -5,6 +5,8 @@ class GeminiClient {
         onClose,
         onError,
         onSessionPaused,
+        onInterruption,
+        onSessionIdChange,
         autoConnect = false,
         autoReconnect = true,
         maxReconnectAttempts = 30
@@ -15,6 +17,8 @@ class GeminiClient {
         this.onClose = onClose;
         this.onError = onError;
         this.onSessionPaused = onSessionPaused;
+        this.onInterruption = onInterruption;
+        this.onSessionIdChange = onSessionIdChange;
         this.autoReconnect = autoReconnect;
         this.maxReconnectAttempts = maxReconnectAttempts;
         this.reconnectAttempts = 0;
@@ -50,29 +54,38 @@ class GeminiClient {
         const wsUrl = `${protocol}//${window.location.host}/audio?session_id=${encodeURIComponent(this.sessionId)}`;
 
         try {
-            this.websocket = new WebSocket(wsUrl);
-            this.websocket.binaryType = "arraybuffer";
+            const ws = new WebSocket(wsUrl);
+            ws.binaryType = "arraybuffer";
+            this.websocket = ws;
 
-            this.websocket.onopen = () => {
+            ws.onopen = () => {
+                if (this.websocket !== ws) return;
                 this.reconnectAttempts = 0;
-                console.log(`[WS] Successfully connected to live audio pipeline (session_id: ${this.sessionId}).`);
+                console.log(`[WS] Connected to live audio pipeline (session_id: ${this.sessionId}).`);
                 if (this.onOpen) {
                     this.onOpen();
                 }
             };
 
-            this.websocket.onmessage = (event) => {
+            ws.onmessage = (event) => {
+                if (this.websocket !== ws) return;
                 if (typeof event.data === 'string') {
                     try {
                         const payload = JSON.parse(event.data);
-                        if (payload.type === 'status' && payload.session_id) {
+                        if (payload.type === 'status' && payload.session_id && payload.session_id !== this.sessionId) {
                             this.sessionId = payload.session_id;
                             sessionStorage.setItem('portfolio_session_id', this.sessionId);
+                            if (this.onSessionIdChange) {
+                                this.onSessionIdChange(this.sessionId);
+                            }
+                        }
+                        if (payload.type === 'interruption' && this.onInterruption) {
+                            this.onInterruption(payload);
                         }
                         if (payload.type === 'session_paused') {
                             console.log('[WS] Session paused due to inactivity standby:', payload);
                             this.isSessionPaused = true;
-                            this.isExplicitClose = true; // prevent unintended auto-reconnect loop
+                            this.isExplicitClose = true;
                             if (this.onSessionPaused) {
                                 this.onSessionPaused(payload);
                             }
@@ -85,27 +98,29 @@ class GeminiClient {
                 }
             };
 
-            this.websocket.onclose = (event) => {
-                const isStandbyClose = event.code === 1000 || (event.reason && event.reason.toLowerCase().includes('standby'));
+            ws.onclose = (event) => {
+                const wasExplicit = this.isExplicitClose;
+                const isStandbyClose = !wasExplicit && (event.code === 1000 || (event.reason && event.reason.toLowerCase().includes('standby')));
                 if (isStandbyClose) {
                     this.isSessionPaused = true;
                     this.isExplicitClose = true;
                 }
                 const wasPaused = this.isSessionPaused || isStandbyClose;
-                const wasExplicit = this.isExplicitClose;
-                this.websocket = null;
-
-                if (this.onClose) {
-                    this.onClose(event, { wasPaused });
+                if (this.websocket === ws) {
+                    this.websocket = null;
                 }
 
-                // If closed due to intentional pause, standby code 1000, or explicit user stop, do not auto-reconnect
+                if (this.onClose) {
+                    this.onClose(event, { wasPaused, wasExplicit });
+                }
+
+                // Do not auto-reconnect after explicit user stop/switch or standby pause
                 if (!wasExplicit && !wasPaused && !isStandbyClose && this.autoReconnect) {
                     this.scheduleReconnect();
                 }
             };
 
-            this.websocket.onerror = (event) => {
+            ws.onerror = (event) => {
                 if (this.onError) {
                     this.onError(event);
                 }
@@ -158,8 +173,9 @@ class GeminiClient {
         }
     }
 
-    disconnect() {
+    disconnect({ paused = false } = {}) {
         this.isExplicitClose = true;
+        this.isSessionPaused = !!paused;
         if (this.reconnectTimer) {
             clearTimeout(this.reconnectTimer);
             this.reconnectTimer = null;

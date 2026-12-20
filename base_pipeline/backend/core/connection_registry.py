@@ -34,6 +34,7 @@ class ConnectionRegistry:
         self._websockets[session_id].discard(ws)
         if not self._websockets[session_id]:
             del self._websockets[session_id]
+        self._cleanup_lock_if_idle(session_id)
         print(f"[REGISTRY] Unregistered WebSocket for session={session_id}")
 
     def register_sse_queue(self, session_id: str, queue: asyncio.Queue):
@@ -49,7 +50,14 @@ class ConnectionRegistry:
             self._sse_queues[session_id].remove(queue)
         if not self._sse_queues[session_id]:
             del self._sse_queues[session_id]
+        self._cleanup_lock_if_idle(session_id)
         print(f"[REGISTRY] Unregistered SSE queue for session={session_id}")
+
+    def _cleanup_lock_if_idle(self, session_id: str):
+        if session_id not in self._websockets and session_id not in self._sse_queues and session_id not in self._tasks:
+            lock = self._locks.get(session_id)
+            if lock and not lock.locked():
+                self._locks.pop(session_id, None)
 
     def set_task(self, session_id: str, task: Any):
         if session_id:

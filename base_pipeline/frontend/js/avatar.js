@@ -324,8 +324,9 @@ function loadTitanModel() {
   let isDismissing = false;
 
   const startBtn = document.getElementById('startExperienceBtn');
+  const exploreSilentBtn = document.getElementById('exploreSilentBtn');
 
-  // Seamlessly activate "Talk with me" button and fade out loading bar
+  // Seamlessly activate "Talk with me" & "Explore silently" buttons and fade out loading bar
   function tryDismissLoading() {
     if (isModelLoaded && isIntroFinished && !isDismissing) {
       if (statusTextEl) statusTextEl.textContent = 'STAGE READY';
@@ -335,22 +336,30 @@ function loadTitanModel() {
         progressWrapper.classList.add('is-finished');
       }
 
-      // 2. Activate "Talk with me" button
+      // 2. Activate entry buttons
       if (startBtn) {
         startBtn.disabled = false;
         startBtn.classList.add('is-ready');
+      }
+      if (exploreSilentBtn) {
+        exploreSilentBtn.disabled = false;
+        exploreSilentBtn.classList.add('is-ready');
       }
     }
   }
 
   let hasRevealedStage = false;
 
-  function reveal3DStage() {
+  function reveal3DStage({ silent = false } = {}) {
     if (hasRevealedStage) return;
     hasRevealedStage = true;
-    console.log('[AUTOGREET] Inbound voice active: smoothly revealing 3D Titan stage...');
-    soundFX.playCRTWarmup();
-    tvScreenManager.setMode(ScreenModes.SPEAKING);
+    console.log(`[STAGE] Revealing 3D Titan stage (silent=${silent})...`);
+    if (!silent) {
+      soundFX.playCRTWarmup();
+      tvScreenManager.setMode(ScreenModes.SPEAKING);
+    } else {
+      tvScreenManager.setMode(ScreenModes.IDLE);
+    }
     if (loadingScreen) {
       loadingScreen.classList.add('is-exiting');
       setTimeout(() => {
@@ -362,8 +371,18 @@ function loadTitanModel() {
 
   // Reveal stage dynamically when Gemini Live starts audio turn
   window.addEventListener('session:ready_to_reveal', () => {
-    reveal3DStage();
+    reveal3DStage({ silent: false });
   });
+
+  if (exploreSilentBtn) {
+    exploreSilentBtn.addEventListener('click', () => {
+      if (isDismissing || exploreSilentBtn.disabled) return;
+      isDismissing = true;
+      soundFX.playRelayClick();
+      window.dispatchEvent(new CustomEvent('session:explore_silent'));
+      reveal3DStage({ silent: true });
+    });
+  }
 
   if (startBtn) {
     startBtn.addEventListener('click', () => {
@@ -372,6 +391,10 @@ function loadTitanModel() {
       soundFX.playRelayClick();
       startBtn.classList.add('is-connecting');
       startBtn.classList.remove('is-ready');
+      if (exploreSilentBtn) {
+        exploreSilentBtn.disabled = true;
+        exploreSilentBtn.classList.add('is-hidden');
+      }
 
       // 1. Morph button into Option A: animated soundwave pulse
       const introActionText = document.getElementById('introAction');
@@ -383,20 +406,20 @@ function loadTitanModel() {
             <span class="sound-bar"></span>
             <span class="sound-bar"></span>
           </span>
-          <span class="intro-connecting-label">Connecting Neural Link...</span>
+          <span class="intro-connecting-label">Connecting Voice...</span>
         `;
       }
 
-      // 2. Display live connection telemetry
+      // 2. Display live connection status
       if (progressWrapper) {
         progressWrapper.classList.remove('is-finished');
         progressWrapper.classList.add('is-connecting');
       }
       if (statusTextEl) {
-        statusTextEl.textContent = 'ESTABLISHING GEMINI AUDIO LINK...';
+        statusTextEl.textContent = 'CONNECTING GEMINI LIVE AUDIO...';
       }
       if (percentEl) {
-        percentEl.textContent = 'SYNC';
+        percentEl.textContent = 'LIVE';
       }
 
       // 3. Fire audio unlock immediately on direct user gesture
@@ -409,7 +432,7 @@ function loadTitanModel() {
       setTimeout(() => {
         if (!hasRevealedStage) {
           console.warn('[AUTOGREET] Safety timeout: revealing stage fallback');
-          reveal3DStage();
+          reveal3DStage({ silent: true });
         }
       }, 6500);
     });
@@ -432,9 +455,9 @@ function loadTitanModel() {
       if (loadingProgress) loadingProgress.style.width = `${pct}%`;
       if (percentEl) percentEl.textContent = `${pct}%`;
       if (statusTextEl) {
-        if (pct < 50) statusTextEl.textContent = 'CALIBRATING NEURAL AUDIO';
-        else if (pct < 90) statusTextEl.textContent = 'SYNCHRONIZING 3D STAGE';
-        else statusTextEl.textContent = 'COMPILING SHADERS';
+        if (pct < 50) statusTextEl.textContent = 'LOADING 3D STAGE';
+        else if (pct < 90) statusTextEl.textContent = 'INITIALIZING SCENE';
+        else statusTextEl.textContent = 'PREPARING ASSETS';
       }
     },
     (err) => {

@@ -62,6 +62,58 @@ function handleSessionPaused() {
   }
 }
 
+function syncSendBtnState() {
+  if (!sendBtn || !textInputEl) return;
+  const hasText = textInputEl.value.trim().length > 0;
+  sendBtn.disabled = !hasText;
+  sendBtn.classList.toggle('is-disabled', !hasText);
+  sendBtn.classList.toggle('is-ready', hasText);
+}
+
+function pauseVoiceForTextMode() {
+  if (isVoiceActive || (geminiClient && geminiClient.isConnectingOrConnected())) {
+    isVoiceActive = false;
+    AvatarController.setVoiceActive(false);
+    mediaHandler.stopAudio();
+    mediaHandler.stopAudioPlayback();
+    geminiClient.disconnect({ paused: true });
+    AvatarController.setAvatarState('idle');
+    AvatarController.setSpeaking(false);
+    updateVoiceButtonUI(true);
+  }
+  setDockMode('text');
+}
+
+function handleMicStartFailure(err, { isAutoGreet = false } = {}) {
+  console.warn('[MIC] Microphone unavailable or denied:', err);
+  mediaHandler.stopAudio();
+  mediaHandler.stopAudioPlayback();
+  isVoiceActive = false;
+  if (isAutoGreet) {
+    hasEverEngaged = false;
+  }
+  AvatarController.setVoiceActive(false);
+  updateVoiceButtonUI();
+  setDockMode('text');
+  AvatarController.setAvatarState('idle');
+  AvatarController.setSpeaking(false);
+
+  if (geminiClient && geminiClient.isConnectingOrConnected()) {
+    geminiClient.disconnect();
+  }
+
+  if (isAutoGreet) {
+    notifyGreetingStarted();
+  }
+
+  resetInactivityWatchdog();
+
+  if (activeStatementEl) {
+    activeStatementEl.textContent = 'Microphone access was denied or is unavailable. Switched to text mode — type your question below!';
+    activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
+  }
+}
+
 function setDockMode(mode) {
   if (!unifiedDockEl) return;
   if (mode === 'text') {
@@ -95,11 +147,17 @@ const geminiClient = new GeminiClient({
     }
     const introStatusEl = document.getElementById('introStatusText');
     if (introStatusEl) {
-      introStatusEl.textContent = "SYNCHRONIZING NEURAL VOICE TWIN...";
+      introStatusEl.textContent = 'VOICE LINK CONNECTED...';
     }
-    if (activeStatementEl && activeStatementEl.textContent.includes('Initializing')) {
-      activeStatementEl.textContent = "Neural Link established. Standing by...";
-    }
+  },
+  onInterruption: () => {
+    mediaHandler.stopAudioPlayback();
+    currentStreamingChunk = '';
+    AvatarController.setSpeaking(false);
+    AvatarController.setAvatarState(isVoiceActive ? 'listening' : 'idle');
+  },
+  onSessionIdChange: () => {
+    rebindEventSource();
   },
   onMessage: (event) => {
     if (typeof event.data === 'string') {
@@ -122,13 +180,21 @@ const geminiClient = new GeminiClient({
   onClose: (event, meta) => {
     console.log('[WS] Disconnected from /audio', meta);
     if (meta && meta.wasPaused) {
-      handleSessionPaused();
+      if (meta.wasExplicit) {
+        isVoiceActive = false;
+        AvatarController.setVoiceActive(false);
+        AvatarController.setAvatarState('idle');
+        AvatarController.setSpeaking(false);
+        updateVoiceButtonUI(true);
+      } else {
+        handleSessionPaused();
+      }
     } else {
       AvatarController.setAvatarState('idle');
       AvatarController.setSpeaking(false);
       isVoiceActive = false;
-  AvatarController.setVoiceActive(false);
-      updateVoiceButtonUI();
+      AvatarController.setVoiceActive(false);
+      updateVoiceButtonUI(Boolean(meta && meta.wasExplicit && hasEverEngaged));
     }
   },
   onError: (e) => {
@@ -141,6 +207,14 @@ const geminiClient = new GeminiClient({
 // SSE /events — TOOL/GENUI BROADCAST CHANNEL
 // ==========================================================================
 let eventSource = null;
+function rebindEventSource() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  setupEventSource();
+}
+
 function setupEventSource() {
   if (eventSource) return;
   try {
@@ -178,16 +252,43 @@ function init() {
 function pushToHistory(text) {
   if (!text || !convHistoryEl) return;
   const clean = text.trim();
-  if (!clean || clean === 'Thinking...' || clean.startsWith('Synthesizing') || clean.startsWith('Initializing') || clean.startsWith('Neural Link') || clean.startsWith('Connecting') || clean === '...') return;
+  if (
+    !clean ||
+    clean === 'Thinking...' ||
+    clean.startsWith('Synthesizing') ||
+    clean.startsWith('Initializing') ||
+    clean.startsWith('Neural Link') ||
+    clean.startsWith('Connecting') ||
+    clean.startsWith('Error:') ||
+    clean.startsWith('Microphone access') ||
+    clean.startsWith('Voice dialogue is paused') ||
+    clean.startsWith('Unable to reach') ||
+    clean === '...'
+  ) {
+    return;
+  }
 
   const item = document.createElement('div');
   item.className = 'conv-history-item';
   item.textContent = clean;
   item.title = 'Click to paste into prompt';
-  item.addEventListener('click', () => {
+  item.setAttribute('role', 'button');
+  item.tabIndex = 0;
+
+  const activateHistoryItem = () => {
+    pauseVoiceForTextMode();
     if (textInputEl) {
       textInputEl.value = clean;
-      textInputEl.focus();
+      syncSendBtnState();
+      setTimeout(() => textInputEl.focus(), 140);
+    }
+  };
+
+  item.addEventListener('click', activateHistoryItem);
+  item.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      activateHistoryItem();
     }
   });
   convHistoryEl.appendChild(item);
@@ -250,6 +351,69 @@ function handleNewUserTurn(userQuery, preserveGenUI = false) {
   AvatarController.updateTranscript(`YOU: ${userQuery}`);
 }
 
+function sanitizeSafeUrl(rawUrl) {
+  if (!rawUrl) return null;
+  const trimmed = String(rawUrl).trim();
+  if (trimmed.startsWith('/static/')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function renderSafeMarkdown(targetEl, rawText) {
+  if (!targetEl) return;
+  const frag = document.createDocumentFragment();
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  let lastIdx = 0;
+  let match;
+
+  while ((match = tokenRegex.exec(rawText)) !== null) {
+    if (match.index > lastIdx) {
+      frag.appendChild(document.createTextNode(rawText.slice(lastIdx, match.index)));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      const strong = document.createElement('strong');
+      strong.textContent = token.slice(2, -2);
+      frag.appendChild(strong);
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      const code = document.createElement('code');
+      code.textContent = token.slice(1, -1);
+      frag.appendChild(code);
+    } else if (token.startsWith('[')) {
+      const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+      if (linkMatch) {
+        const safeHref = sanitizeSafeUrl(linkMatch[2]);
+        if (safeHref) {
+          const a = document.createElement('a');
+          a.href = safeHref;
+          a.textContent = linkMatch[1];
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          frag.appendChild(a);
+        } else {
+          frag.appendChild(document.createTextNode(linkMatch[1]));
+        }
+      } else {
+        frag.appendChild(document.createTextNode(token));
+      }
+    }
+    lastIdx = tokenRegex.lastIndex;
+  }
+
+  if (lastIdx < rawText.length) {
+    frag.appendChild(document.createTextNode(rawText.slice(lastIdx)));
+  }
+
+  targetEl.replaceChildren(frag);
+}
+
 function handleAssistantStreamChunk(aiText, isFinal = false) {
   if (!activeStatementEl) return;
 
@@ -257,7 +421,7 @@ function handleAssistantStreamChunk(aiText, isFinal = false) {
 
   if (currentStreamingChunk) {
     notifyGreetingStarted();
-    activeStatementEl.textContent = currentStreamingChunk;
+    renderSafeMarkdown(activeStatementEl, currentStreamingChunk);
 
     // Dynamic Font Scaling based on text volume
     const charCount = currentStreamingChunk.length;
@@ -323,8 +487,11 @@ let lastOpenedLinkUrl = '';
 let lastOpenedLinkTimestamp = 0;
 
 function openSingleExternalWindow(rawUrl) {
-  if (!rawUrl) return;
-  const url = rawUrl.trim();
+  const url = sanitizeSafeUrl(rawUrl);
+  if (!url) {
+    console.warn('[OPEN_LINK] Blocked unsafe or invalid URL:', rawUrl);
+    return;
+  }
   const now = Date.now();
 
   // Deduplicate identical URLs within 4 seconds
@@ -435,6 +602,13 @@ function handleServerPayload(payload) {
       }
       break;
     }
+
+    case 'interruption':
+      mediaHandler.stopAudioPlayback();
+      currentStreamingChunk = '';
+      AvatarController.setSpeaking(false);
+      AvatarController.setAvatarState(isVoiceActive ? 'listening' : 'idle');
+      break;
 
     case 'session_paused':
       handleSessionPaused();
@@ -649,15 +823,18 @@ function renderGenUIProjectBento(project) {
     actionsHtml += `<a href="${escapeHtml(project.live_link)}" target="_blank" rel="noopener noreferrer" class="slate-btn secondary">Live Demo ↗</a>`;
   }
 
+  const badgeType = escapeHtml(project.type || 'Engineering Project');
+  const badgeStatus = escapeHtml(project.status || 'Completed');
+
   slate.innerHTML = `
     <div class="slate-header">
-      <span class="slate-tag">SPECIMEN // ${escapeHtml(project.type || 'VOICE AI').toUpperCase()}</span>
+      <span class="slate-tag">SPECIMEN // ${badgeType.toUpperCase()}</span>
       <button class="slate-close-btn" type="button" aria-label="Close">ESC ×</button>
     </div>
     
-    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-      <span class="slate-badge badge-live">● PRODUCTION</span>
-      <span class="slate-badge badge-metric">&lt;400ms LATENCY</span>
+    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+      <span class="slate-badge badge-type">${badgeType}</span>
+      <span class="slate-badge badge-live">${badgeStatus}</span>
     </div>
 
     <h3 class="slate-title">${escapeHtml(project.name)}</h3>
@@ -920,21 +1097,21 @@ function renderGenUIContactModal() {
     </div>
     
     <h3 class="slate-title">Inquire with Pradeep</h3>
-    <p class="slate-lead">Dispatch your message directly via the voice agent pipeline, or connect across direct channels.</p>
+    <p class="slate-lead">Send a direct message or request Pradeep's resume PDF to your inbox.</p>
 
-    <form class="slate-form" id="contactAgentForm" autocomplete="off">
+    <form class="slate-form" id="contactAgentForm">
       <div class="slate-form-group">
         <label class="slate-form-label" for="contactSenderEmail">YOUR EMAIL ADDRESS</label>
-        <input class="slate-input" id="contactSenderEmail" type="email" placeholder="name@company.com" required autocomplete="email" />
+        <input class="slate-input" id="contactSenderEmail" name="email" type="email" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="name@company.com" required />
       </div>
       <div class="slate-form-group">
         <label class="slate-form-label" for="contactSenderMsg">MESSAGE OR INQUIRY</label>
-        <textarea class="slate-textarea" id="contactSenderMsg" rows="2" placeholder="Hi Pradeep, I would like to discuss Voice AI / Agentic systems..." required></textarea>
+        <textarea class="slate-textarea" id="contactSenderMsg" name="message" rows="2" enterkeyhint="send" placeholder="Hi Pradeep, I would like to discuss Voice AI / Agentic systems..." required></textarea>
       </div>
       <div class="slate-form-status" id="contactAgentStatus" role="status" aria-live="polite"></div>
       <div class="slate-actions-row" style="margin-top: 4px;">
-        <button type="submit" class="slate-btn primary" id="contactDispatchBtn">Dispatch via Agent ↗</button>
-        <button type="button" class="slate-btn secondary" id="contactResumeBtn">Request Resume ↗</button>
+        <button type="submit" class="slate-btn primary" id="contactDispatchBtn">Send Message ↗</button>
+        <button type="button" class="slate-btn secondary" id="contactResumeBtn">Send Resume ↗</button>
       </div>
     </form>
 
@@ -973,50 +1150,83 @@ function renderGenUIContactModal() {
     statusEl.className = 'slate-form-status is-visible' + (type === 'error' ? ' is-error' : (type === 'success' ? ' is-success' : ''));
   }
 
-  contactForm.addEventListener('submit', (e) => {
+  emailInput.addEventListener('input', () => emailInput.removeAttribute('aria-invalid'));
+  msgInput.addEventListener('input', () => msgInput.removeAttribute('aria-invalid'));
+
+  contactForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = (emailInput.value || '').trim();
     const msg = (msgInput.value || '').trim();
 
-    if (!email || !msg) {
-      showStatus('Please provide both your email address and message.', 'error');
+    if (!email || !email.includes('@')) {
+      emailInput.setAttribute('aria-invalid', 'true');
+      showStatus('Please provide a valid email address.', 'error');
+      emailInput.focus();
+      return;
+    }
+    if (msg.length < 3) {
+      msgInput.setAttribute('aria-invalid', 'true');
+      showStatus('Please include a brief message (at least 3 characters).', 'error');
+      msgInput.focus();
       return;
     }
 
-    showStatus('Transmitting inquiry to voice agent pipeline...', 'info');
+    showStatus('Sending your message...', 'info');
     dispatchBtn.disabled = true;
     dispatchBtn.style.opacity = '0.6';
 
-    const agentPrompt = `Please send a contact email to Pradeep. My email is ${email} and my inquiry is: "${msg}"`;
-    sendUserQuery(agentPrompt, true);
-
-    setTimeout(() => {
-      showStatus('Inquiry dispatched. The voice agent is processing your transmission.', 'success');
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, message: msg })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        showStatus(data.message || 'Message delivered to Pradeep.', 'success');
+        msgInput.value = '';
+      } else {
+        showStatus(data.detail || 'Could not send message right now. Use direct email below.', 'error');
+      }
+    } catch (_) {
+      showStatus('Network error while sending message. Please try again.', 'error');
+    } finally {
       dispatchBtn.disabled = false;
       dispatchBtn.style.opacity = '1';
-    }, 1500);
+    }
   });
 
-  resumeBtn.addEventListener('click', () => {
+  resumeBtn.addEventListener('click', async () => {
     const email = (emailInput.value || '').trim();
-    if (!email) {
-      showStatus('Please enter your email address above to receive Pradeep\'s resume.', 'error');
+    if (!email || !email.includes('@')) {
+      emailInput.setAttribute('aria-invalid', 'true');
+      showStatus('Please enter a valid email address above to receive the resume.', 'error');
       emailInput.focus();
       return;
     }
 
-    showStatus('Requesting resume transmission via agent...', 'info');
+    showStatus('Sending resume PDF...', 'info');
     resumeBtn.disabled = true;
     resumeBtn.style.opacity = '0.6';
 
-    const resumePrompt = `Please send Pradeep's resume to my email: ${email}`;
-    sendUserQuery(resumePrompt, true);
-
-    setTimeout(() => {
-      showStatus(`Resume dispatch requested for ${email}.`, 'success');
+    try {
+      const res = await fetch('/api/resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        showStatus(data.message || `Resume sent to ${email}.`, 'success');
+      } else {
+        showStatus(data.detail || 'Unable to send resume right now.', 'error');
+      }
+    } catch (_) {
+      showStatus('Network error while sending resume. Please try again.', 'error');
+    } finally {
       resumeBtn.disabled = false;
       resumeBtn.style.opacity = '1';
-    }, 1500);
+    }
   });
 
   genuiContainerEl.appendChild(slate);
@@ -1122,19 +1332,34 @@ function dismissIdleStream() {}
 // ==========================================================================
 // QUERY DISPATCHER
 // ==========================================================================
+let latestTextRequestId = 0;
+
 function sendUserQuery(text, preserveGenUI = false) {
   const query = (text || '').trim();
   if (!query) return;
 
+  // Cleanly pause active voice session when interacting via text or UI chips so open mic doesn't collide
+  if (isVoiceActive || (geminiClient && geminiClient.isConnectingOrConnected())) {
+    pauseVoiceForTextMode();
+  }
+
+  const reqId = ++latestTextRequestId;
   handleNewUserTurn(query, preserveGenUI);
 
-  // If voice is already engaged and websocket is disconnected, keep voice active
-  if (isVoiceActive && !geminiClient.isConnected()) {
-    geminiClient.connect();
+  function handleQueryFailure(reason) {
+    if (reqId !== latestTextRequestId) return;
+    console.error('[TEXT] Query failed:', reason);
+    if (activeStatementEl && activeStatementEl.textContent === 'Synthesizing response...') {
+      activeStatementEl.textContent = 'Unable to reach the AI pipeline right now. Please try again in a moment.';
+      activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
+    }
+    AvatarController.setAvatarState(isVoiceActive ? 'listening' : 'idle');
+    AvatarController.setSpeaking(false);
   }
 
   // Send typed query to backend (routes to Gemini Live voice if active, or Groq text agent if idle)
   async function postQuery(attempt = 1) {
+    if (reqId !== latestTextRequestId) return;
     try {
       const res = await fetch('/text', {
         method: 'POST',
@@ -1144,27 +1369,33 @@ function sendUserQuery(text, preserveGenUI = false) {
           session_id: geminiClient.sessionId
         })
       });
-      if (res.status === 409 && attempt < 3) {
-        console.warn(`[TEXT] Retrying in 1s (attempt ${attempt}/3)...`);
+      if (reqId !== latestTextRequestId) return;
+
+      if ((res.status === 409 || res.status >= 500) && attempt < 3) {
+        console.warn(`[TEXT] Retrying in 1s (attempt ${attempt}/3, status ${res.status})...`);
         setTimeout(() => postQuery(attempt + 1), 1000);
       } else if (res.ok) {
         const data = await res.json();
+        if (reqId !== latestTextRequestId) return;
         // Fallback in case SSE channel is disconnected or lagged
-        if (data && data.response && activeStatementEl && activeStatementEl.textContent === 'Synthesizing response...') {
-          handleAssistantStreamChunk(data.response, true);
-          if (isVoiceActive) {
-            AvatarController.setAvatarState('listening');
+        if (activeStatementEl && activeStatementEl.textContent === 'Synthesizing response...') {
+          if (data && data.response) {
+            handleAssistantStreamChunk(data.response, true);
+            AvatarController.setAvatarState(isVoiceActive ? 'listening' : 'idle');
           } else {
-            AvatarController.setAvatarState('idle');
+            handleQueryFailure('Empty response payload from /text');
           }
         }
       } else {
-        console.error('[TEXT] Error sending query:', res.status, res.statusText);
+        handleQueryFailure(`HTTP ${res.status} ${res.statusText}`);
       }
     } catch (err) {
+      if (reqId !== latestTextRequestId) return;
       console.error('[TEXT] Network error sending query:', err);
       if (attempt < 3) {
         setTimeout(() => postQuery(attempt + 1), 1200);
+      } else {
+        handleQueryFailure(err);
       }
     }
   }
@@ -1176,28 +1407,42 @@ function sendUserQuery(text, preserveGenUI = false) {
 // VOICE BUTTON UI STATE
 // ==========================================================================
 function updateVoiceButtonUI(isPaused = false) {
-  if (!talkBtn) return;
-
   if (isVoiceActive) {
     hasEverEngaged = true;
-    talkBtn.classList.add('is-active');
-    talkBtn.classList.remove('is-standby');
-    if (talkBtnTextEl) {
-      talkBtnTextEl.textContent = 'Live Dialogue';
-    }
-  } else {
-    talkBtn.classList.remove('is-active');
-    if (isPaused || hasEverEngaged) {
-      talkBtn.classList.add('is-standby');
-      if (talkBtnTextEl) {
-        talkBtnTextEl.textContent = 'Resume Voice';
-      }
-    } else {
+  }
+  const isStandby = !isVoiceActive && (isPaused || hasEverEngaged);
+
+  if (talkBtn) {
+    if (isVoiceActive) {
+      talkBtn.classList.add('is-active');
       talkBtn.classList.remove('is-standby');
       if (talkBtnTextEl) {
-        talkBtnTextEl.textContent = 'Talk with Twin';
+        talkBtnTextEl.textContent = 'Live Dialogue';
+      }
+    } else {
+      talkBtn.classList.remove('is-active');
+      if (isStandby) {
+        talkBtn.classList.add('is-standby');
+        if (talkBtnTextEl) {
+          talkBtnTextEl.textContent = 'Resume Voice';
+        }
+      } else {
+        talkBtn.classList.remove('is-standby');
+        if (talkBtnTextEl) {
+          talkBtnTextEl.textContent = 'Talk with Twin';
+        }
       }
     }
+  }
+
+  if (switchToVoiceBtn) {
+    switchToVoiceBtn.classList.toggle('is-active', isVoiceActive);
+    switchToVoiceBtn.classList.toggle('is-standby', isStandby);
+    const label = isVoiceActive
+      ? 'Live Voice active — switch to voice controls'
+      : (isStandby ? 'Resume Voice Dialogue' : 'Switch to Voice Dialogue');
+    switchToVoiceBtn.title = label;
+    switchToVoiceBtn.setAttribute('aria-label', label);
   }
 }
 
@@ -1205,6 +1450,14 @@ function updateVoiceButtonUI(isPaused = false) {
 // EVENT LISTENERS
 // ==========================================================================
 function setupEventListeners() {
+  // --- Silent Browse Entry ---
+  window.addEventListener('session:explore_silent', () => {
+    isVoiceActive = false;
+    AvatarController.setVoiceActive(false);
+    AvatarController.setAvatarState('idle');
+    setDockMode('text');
+  });
+
   // --- Session Ignition: Unlocking audio and initiating auto-greet ---
   window.addEventListener('session:unlock_audio', () => {
     console.log('[AUTOGREET] AudioContext unlocked via user gesture');
@@ -1228,7 +1481,7 @@ function setupEventListeners() {
 
     AvatarController.setAvatarState('listening');
     if (activeStatementEl) {
-      activeStatementEl.textContent = "Initializing Neural Voice Twin...";
+      activeStatementEl.textContent = "Connecting voice...";
       activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
     }
 
@@ -1239,7 +1492,7 @@ function setupEventListeners() {
         }
       });
     } catch (err) {
-      console.warn('[MIC] Auto-start mic waiting for user permission:', err);
+      handleMicStartFailure(err, { isAutoGreet: true });
     }
   });
 
@@ -1247,18 +1500,7 @@ function setupEventListeners() {
   if (switchToTextBtn) {
     switchToTextBtn.addEventListener('click', () => {
       soundFX.playRelayClick();
-      // Pause voice Gemini session cleanly when switching to text
-      if (isVoiceActive || (geminiClient && geminiClient.isConnected())) {
-        isVoiceActive = false;
-  AvatarController.setVoiceActive(false);
-        mediaHandler.stopAudio();
-        mediaHandler.stopAudioPlayback();
-        geminiClient.disconnect();
-        AvatarController.setAvatarState('idle');
-        AvatarController.setSpeaking(false);
-        updateVoiceButtonUI(true); // Flag as paused -> button shows "Resume Voice" in warm amber
-      }
-      setDockMode('text');
+      pauseVoiceForTextMode();
     });
   }
 
@@ -1270,7 +1512,7 @@ function setupEventListeners() {
       if (!isVoiceActive) {
         dismissPromptSparks();
         isVoiceActive = true;
-    AvatarController.setVoiceActive(true);
+        AvatarController.setVoiceActive(true);
         updateVoiceButtonUI();
         if (!geminiClient.isConnected()) {
           geminiClient.connect();
@@ -1283,11 +1525,7 @@ function setupEventListeners() {
             }
           });
         } catch (err) {
-          console.error('[MIC] Failed to resume audio on switch to voice:', err);
-          isVoiceActive = false;
-  AvatarController.setVoiceActive(false);
-          updateVoiceButtonUI();
-          AvatarController.setAvatarState('idle');
+          handleMicStartFailure(err);
         }
       }
     });
@@ -1303,7 +1541,7 @@ function setupEventListeners() {
         // Engaging voice session
         dismissPromptSparks();
         isVoiceActive = true;
-    AvatarController.setVoiceActive(true);
+        AvatarController.setVoiceActive(true);
         updateVoiceButtonUI();
         if (!geminiClient.isConnected()) {
           geminiClient.connect();
@@ -1316,20 +1554,12 @@ function setupEventListeners() {
             }
           });
         } catch (err) {
-          console.error('[MIC] Failed to start audio:', err);
-          isVoiceActive = false;
-  AvatarController.setVoiceActive(false);
-          updateVoiceButtonUI();
-          AvatarController.setAvatarState('idle');
-          resetInactivityWatchdog();
-          if (activeStatementEl) {
-            activeStatementEl.textContent = 'Microphone access was denied or not supported. You can still type your questions in the box below!';
-          }
+          handleMicStartFailure(err);
         }
       } else {
         // Disengaging voice session (user paused or stopped)
         isVoiceActive = false;
-  AvatarController.setVoiceActive(false);
+        AvatarController.setVoiceActive(false);
         mediaHandler.stopAudio();
         mediaHandler.stopAudioPlayback();
         geminiClient.disconnect();
@@ -1342,13 +1572,6 @@ function setupEventListeners() {
 
   // --- Text Input (Polished UX) ---
   if (sendBtn && textInputEl) {
-    const syncSendBtnState = () => {
-      const hasText = textInputEl.value.trim().length > 0;
-      sendBtn.disabled = !hasText;
-      sendBtn.classList.toggle('is-disabled', !hasText);
-      sendBtn.classList.toggle('is-ready', hasText);
-    };
-
     textInputEl.addEventListener('input', syncSendBtnState);
     syncSendBtnState();
 
@@ -1362,7 +1585,7 @@ function setupEventListeners() {
     });
 
     textInputEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         soundFX.playSubtleTap();
         const query = textInputEl.value.trim();
@@ -1394,29 +1617,6 @@ function setupEventListeners() {
   }
 
   // (SFX operates automatically via procedural Web Audio synthesizer)
-
-  // --- Interactive Click-to-Query on Skill Chips & Specimen Rows ---
-  if (genuiContainerEl) {
-    genuiContainerEl.addEventListener('click', (e) => {
-      const skillTag = e.target.closest('.slate-skill-tag');
-      if (skillTag) {
-        soundFX.playSubtleTap();
-        const skillName = skillTag.textContent.trim();
-        sendUserQuery(`Tell me about your experience with ${skillName}`);
-        return;
-      }
-
-      const projectItem = e.target.closest('.slate-project-item');
-      if (projectItem && !e.target.closest('a') && !e.target.closest('button')) {
-        soundFX.playSubtleTap();
-        const titleEl = projectItem.querySelector('.slate-project-title');
-        if (titleEl) {
-          const projName = titleEl.textContent.trim();
-          sendUserQuery(`Tell me more details about ${projName}`);
-        }
-      }
-    });
-  }
 
   // --- Minimalist Prompt Sparks (Agentic Conversational Starters) ---
   if (promptSparksEl) {

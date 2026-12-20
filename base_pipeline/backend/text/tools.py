@@ -188,10 +188,12 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
                 techs = flat[:3]
             elif isinstance(techs, list):
                 techs = techs[:3]
+            raw_sum = proj.get("summary", "").strip()
+            short_sum = (raw_sum[:82].rsplit(" ", 1)[0] + "...") if len(raw_sum) > 85 else raw_sum
             cards.append({
                 "id": proj["id"],
                 "name": proj["name"],
-                "summary": proj.get("summary", "")[:80],
+                "summary": short_sum,
                 "techs": techs,
                 "type": proj.get("type", ""),
                 "github_url": proj.get("github_url", "")
@@ -270,12 +272,7 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
 
     elif name in ("show_skills", "get_skills"):
         skills_arg = args.get("skills", [])
-        quadrants = [
-            {"title": "Languages & Backend", "items": ["Python", "FastAPI", "Flask", "Java", "WebSockets", "MySQL", "MongoDB"]},
-            {"title": "Frontend & Tools", "items": ["React", "JavaScript", "HTML", "CSS", "ThreeJS", "Docker", "Git"]},
-            {"title": "AI & Agentic Systems", "items": ["Agentic AI", "Voice AI", "Gemini Live", "CrewAI", "Pipecat", "RAG", "Tool Calling"]},
-            {"title": "Concepts & Cloud", "items": ["Context Engineering", "Prompt Engineering", "Azure", "Railway", "HuggingFace"]}
-        ]
+        quadrants = data_service.get_skill_quadrants()
         await connection_registry.broadcast_to_session(session_id, {
             "type": "show_skills",
             "skills": skills_arg,

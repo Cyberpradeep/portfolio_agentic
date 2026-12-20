@@ -50,6 +50,109 @@ def get_skills_data() -> dict:
     return _load("skills.json")
 
 
+_SKILL_DISPLAY_NAMES = {
+    "python": "Python",
+    "java": "Java",
+    "javascript": "JavaScript",
+    "html": "HTML",
+    "css": "CSS",
+    "bootstrap": "Bootstrap",
+    "threejs": "Three.js",
+    "fastapi": "FastAPI",
+    "flask": "Flask",
+    "websockets": "WebSockets",
+    "sqlalchemy": "SQLAlchemy",
+    "mysql": "MySQL",
+    "sqlite": "SQLite",
+    "mongodb": "MongoDB",
+    "supabase": "Supabase",
+    "azure": "Azure AI",
+    "railway": "Railway",
+    "huggingface": "HuggingFace",
+    "gemini": "Gemini",
+    "gemini_live": "Gemini Live",
+    "litellm": "LiteLLM",
+    "ollama": "Ollama",
+    "openrouter": "OpenRouter",
+    "grok_sdk": "Groq / Grok SDK",
+    "openai_realtime": "OpenAI Realtime",
+    "personaplex": "Personaplex",
+    "crewai": "CrewAI",
+    "microsoft_agent_framework": "MS Agent Framework",
+    "pipecat": "Pipecat",
+    "rag": "RAG",
+    "vectorless_retrieval": "Vectorless Retrieval",
+    "tool_calling": "Tool Calling",
+    "function_calling": "Function Calling",
+    "multi_agent_systems": "Multi-Agent Systems",
+    "agent_orchestration": "Agent Orchestration",
+    "context_management": "Context Management",
+    "context_summarization": "Context Summarization",
+    "context_slicing": "Context Slicing",
+    "token_optimization": "Token Optimization",
+    "fsm_orchestration": "FSM Orchestration",
+    "stateless_agent_architecture": "Stateless Agents",
+    "latency_reduction": "Latency Optimization",
+}
+
+
+def _format_skill_keys(section: Any, limit: int = 8) -> List[str]:
+    if not isinstance(section, dict):
+        return []
+    out: List[str] = []
+    for key, val in section.items():
+        if key in ("real_world_usage", "projects", "experience", "background"):
+            continue
+        if val is False:
+            continue
+        label = _SKILL_DISPLAY_NAMES.get(key, key.replace("_", " ").title())
+        if label not in out:
+            out.append(label)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def get_skill_quadrants() -> List[Dict[str, Any]]:
+    """Build 4-quadrant UI skill taxonomy directly from skills.json."""
+    skills = get_skills_data()
+
+    lang_backend = (
+        _format_skill_keys(skills.get("programming_languages"), 4)
+        + _format_skill_keys(skills.get("backend"), 4)
+        + _format_skill_keys(skills.get("databases"), 3)
+    )
+    frontend_tools = _format_skill_keys(skills.get("frontend"), 5) + ["Docker", "Git"]
+    ai_agentic = (
+        _format_skill_keys(skills.get("llm_platforms_and_models"), 4)
+        + _format_skill_keys(skills.get("agent_frameworks"), 3)
+        + _format_skill_keys(skills.get("ai_concepts"), 3)
+    )
+    concepts_cloud = (
+        _format_skill_keys(skills.get("optimization_and_architecture"), 4)
+        + _format_skill_keys(skills.get("context_engineering"), 3)
+        + _format_skill_keys(skills.get("cloud_and_platforms"), 3)
+    )
+
+    def _dedupe(items: List[str], cap: int = 8) -> List[str]:
+        seen = set()
+        res = []
+        for item in items:
+            if item not in seen:
+                seen.add(item)
+                res.append(item)
+                if len(res) >= cap:
+                    break
+        return res
+
+    return [
+        {"title": "Languages & Backend", "items": _dedupe(lang_backend, 8)},
+        {"title": "Frontend & Tools", "items": _dedupe(frontend_tools, 7)},
+        {"title": "AI & Agentic Systems", "items": _dedupe(ai_agentic, 8)},
+        {"title": "Architecture & Cloud", "items": _dedupe(concepts_cloud, 8)},
+    ]
+
+
 def get_experience_data() -> dict:
     return _load("experience.json")
 

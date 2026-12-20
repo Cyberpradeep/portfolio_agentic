@@ -32,6 +32,14 @@ GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8000"))
 
+# Security & Rate Limiting Settings
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+MAX_VOICE_SESSIONS = int(os.getenv("MAX_VOICE_SESSIONS", "10"))
+MAX_VOICE_SESSIONS_PER_IP = int(os.getenv("MAX_VOICE_SESSIONS_PER_IP", "2"))
+TEXT_RATE_LIMIT_PER_MIN = int(os.getenv("TEXT_RATE_LIMIT_PER_MIN", "30"))
+CONTACT_RATE_LIMIT_PER_MIN = int(os.getenv("CONTACT_RATE_LIMIT_PER_MIN", "5"))
+
 # Email / SMTP Settings
 SENDER_EMAIL = os.getenv("SENDER_EMAIL", "")
 SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "")

@@ -101,7 +101,17 @@ class LiveTranscriptStreamer(FrameProcessor):
                 except Exception as exc:
                     print(f"[STREAM_ERR] {exc}")
 
-        elif isinstance(frame, (InterruptionFrame, LLMFullResponseStartFrame)):
+        elif isinstance(frame, InterruptionFrame):
+            self._bot_text_accum = ""
+            try:
+                await connection_registry.broadcast_to_session(
+                    self.session_id,
+                    {"type": "interruption"}
+                )
+            except Exception as exc:
+                print(f"[INTERRUPT_ERR] {exc}")
+
+        elif isinstance(frame, LLMFullResponseStartFrame):
             self._bot_text_accum = ""
 
         await self.push_frame(frame, direction)
@@ -192,7 +202,21 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
             }
         ]
     else:
-        initial_messages = list(session_data.messages)
+        initial_messages = []
+        if session_data.summary:
+            initial_messages.append({
+                "role": "user",
+                "content": f"Context summary from earlier in our conversation: {session_data.summary}",
+            })
+            initial_messages.append({
+                "role": "assistant",
+                "content": "Got it — I have the earlier context and I'm ready to continue.",
+            })
+        for msg in session_data.messages:
+            role = msg.get("role")
+            content = (msg.get("content") or "").strip()
+            if role in ("user", "assistant") and content:
+                initial_messages.append({"role": role, "content": content})
     context = LLMContext(messages=initial_messages)
 
     summarizer_llm = GoogleLLMService(
@@ -218,16 +242,27 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
             auto_context_summarization_config=auto_summary_config,
         ),
     )
-    state = {"last_user_text": ""}
+    state = {"last_user_text": "", "closed": False}
 
     @user_aggregator.event_handler("on_user_turn_started")
     async def on_user_started(processor, strategy, message):
         session_manager.reset_activity(session_id)
+        # Keep a safety timeout armed so stray VAD triggers cannot leak an open Gemini session
+        session_manager.start_watchdog(
+            session_id,
+            timeout_seconds=INACTIVITY_TIMEOUT_SECONDS + 30,
+            on_timeout=on_inactivity_timeout,
+        )
         await connection_registry.broadcast_to_session(session_id, {"type": "status", "state": "listening"})
 
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_stopped(processor, strategy, message):
         session_manager.reset_activity(session_id)
+        session_manager.start_watchdog(
+            session_id,
+            timeout_seconds=INACTIVITY_TIMEOUT_SECONDS + 30,
+            on_timeout=on_inactivity_timeout,
+        )
         text = _extract_message_text(message)
         if not text:
             return
@@ -243,6 +278,9 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
         await connection_registry.broadcast_to_session(session_id, {"type": "status", "state": "speaking"})
 
     async def on_inactivity_timeout(_sid: str = None):
+        if state["closed"]:
+            return
+        state["closed"] = True
         print(f"[WATCHDOG] Inactivity reached for session={session_id}. Pausing session.")
         session_data.is_active = False
         try:
@@ -284,6 +322,24 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
 
     @assistant_aggregator.event_handler("on_summary_applied")
     async def on_summary_applied(aggregator, summarizer, event: SummaryAppliedEvent):
+        # Persist summarized context so pause/resume does not replay stale unsummarized turns
+        try:
+            raw_msgs = context.get_messages() if hasattr(context, "get_messages") else getattr(context, "messages", [])
+            compact_turns = []
+            extracted_summary = None
+            for m in raw_msgs:
+                role = m.get("role") if isinstance(m, dict) else getattr(m, "role", None)
+                text_val = _extract_message_text(m)
+                if not text_val:
+                    continue
+                if "Conversation context summary:" in text_val:
+                    extracted_summary = text_val.replace("Conversation context summary:", "").strip()
+                elif role in ("user", "assistant"):
+                    compact_turns.append({"role": role, "content": text_val})
+            session_manager.save_context(session_id, compact_turns, summary=extracted_summary)
+        except Exception as exc:
+            print(f"[SUMMARY_SAVE_ERR] {exc}")
+
         await connection_registry.broadcast_to_session(
             session_id,
             {
@@ -327,10 +383,12 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
         session_manager.cancel_watchdog(session_id)
         session_data.is_active = False
         await connection_registry.broadcast_to_session(session_id, {"type": "status", "state": "disconnected", "session_id": session_id})
-        try:
-            await task.cancel()
-        except Exception:
-            pass
+        if not state["closed"]:
+            state["closed"] = True
+            try:
+                await task.cancel()
+            except Exception:
+                pass
 
     runner = PipelineRunner(handle_sigint=False)
     try:

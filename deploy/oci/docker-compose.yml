@@ -1,0 +1,41 @@
+services:
+  portfolio:
+    build:
+      context: ../../base_pipeline
+      dockerfile: Dockerfile
+    container_name: portfolio_twin
+    restart: unless-stopped
+    env_file:
+      - ../../base_pipeline/.env
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: portfolio_caddy
+    restart: unless-stopped
+    depends_on:
+      portfolio:
+        condition: service_healthy
+    environment:
+      - PORTFOLIO_DOMAIN=${PORTFOLIO_DOMAIN:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

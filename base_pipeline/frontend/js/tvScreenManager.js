@@ -564,13 +564,13 @@ export class TVScreenManager {
 
     // Boot Telemetry
     ctx.fillStyle = '#38bdf8';
-    ctx.font = '700 16px "Space Grotesk", "SF Mono", monospace';
+    ctx.font = '700 16px "Space Grotesk", "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillText('NEURAL CHASSIS // BOOTING', cx, cy + 50);
 
     const stepPct = Math.min(100, Math.floor(((this.time * 45) % 100) + 1));
     ctx.fillStyle = '#94a3b8';
-    ctx.font = '500 12px "SF Mono", monospace';
+    ctx.font = '500 12px "JetBrains Mono", monospace';
     ctx.fillText(`SYNCHRONIZING MEMORY MATRICES... ${stepPct}%`, cx, cy + 74);
 
     // Track
@@ -652,7 +652,7 @@ export class TVScreenManager {
     ctx.stroke();
 
     ctx.fillStyle = color;
-    ctx.font = '700 12px "Space Grotesk", "SF Mono", monospace';
+    ctx.font = '700 12px "Space Grotesk", "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillText(title, w / 2, badgeY + 18);
     ctx.restore();
@@ -672,7 +672,7 @@ export class TVScreenManager {
     ctx.stroke();
 
     ctx.fillStyle = statusColor;
-    ctx.font = '700 11px "Space Grotesk", "SF Mono", monospace';
+    ctx.font = '700 11px "Space Grotesk", "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillText(subtitle, w / 2, subY + 16);
     ctx.restore();
@@ -778,7 +778,7 @@ export class TVScreenManager {
       ctx.fillRect(0, 0, w, h);
 
       // 2 to 3 bold words capturing the full screen (NO background box, NO border)
-      ctx.font = '800 46px "Space Grotesk", -apple-system, sans-serif';
+      ctx.font = '700 46px "Space Grotesk", -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
@@ -868,7 +868,7 @@ export class TVScreenManager {
     ctx.clip();
 
     ctx.fillStyle = '#e8e8e8';
-    ctx.font = '500 19px "Space Grotesk", "SF Pro Display", sans-serif';
+    ctx.font = '500 19px "Space Grotesk", "Geist", sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
 
@@ -1041,7 +1041,7 @@ export class TVScreenManager {
     ctx.restore();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 16px monospace';
+    ctx.font = '700 16px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillText('HYPNOSIS RAY // ACTIVE', cx, h - 30);
   }
@@ -1064,7 +1064,7 @@ export class TVScreenManager {
     ctx.fillRect(0, barY, w, 28);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 22px monospace';
+    ctx.font = '700 22px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.fillText('CHANNEL 04', 36, 55);
   }
@@ -1196,7 +1196,7 @@ export class TVScreenManager {
     ctx.fillStyle = 'rgba(6, 18, 12, 0.28)';
     ctx.fillRect(0, 0, w, h);
 
-    ctx.font = '15px monospace';
+    ctx.font = '15px "JetBrains Mono", monospace';
     const colWidth = w / this.matrixColumns;
 
     for (let i = 0; i < this.matrixColumns; i++) {

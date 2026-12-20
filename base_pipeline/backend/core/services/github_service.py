@@ -22,7 +22,10 @@ except ImportError:
 
 
 def _get_headers() -> Dict[str, str]:
-    headers = _get_headers()
+    headers = {
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "portfolio-agentic-twin",
+    }
     pat = GITHUB_PAT or os.getenv("GITHUB_PAT")
     if pat:
         headers["Authorization"] = f"token {pat}"

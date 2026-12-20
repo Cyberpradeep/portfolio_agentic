@@ -9,12 +9,15 @@
 !/.gitignore
 !/Procfile
 !/requirements.txt
+!/app.py
 !/README.md
 !/render.yaml
 
-# Allow the base_pipeline project files.
+# Allow the base_pipeline project files and OCI deployment files.
 !/base_pipeline/
 !/base_pipeline/**
+!/deploy/
+!/deploy/**
 
 # Ignore data backups and zip files
 base_pipeline/**/data_backup_old/

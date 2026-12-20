@@ -5,10 +5,12 @@ synchronizing with the canonical session memory, and dispatching GenUI updates.
 """
 
 import json
+import re
 from typing import Any, Dict, List, Optional
 from openai import AsyncOpenAI
 
 from core.connection_registry import connection_registry
+from core.services import data_service
 from core.session_manager import session_manager
 from text.config import (
     GROQ_API_KEY,
@@ -27,6 +29,60 @@ client = AsyncOpenAI(
     base_url=GROQ_BASE_URL,
     api_key=GROQ_API_KEY or "dummy_key_for_init",
 )
+
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def _clean_model_text(raw: Optional[str]) -> str:
+    """Strip any stray <think>...</think> reasoning blocks emitted by Qwen3 models."""
+    if not raw:
+        return ""
+    cleaned = _THINK_BLOCK_RE.sub("", raw)
+    # Handle unclosed <think> prefix if truncated before </think>
+    if "<think>" in cleaned.lower():
+        cleaned = re.split(r"<think>", cleaned, maxsplit=1, flags=re.IGNORECASE)[0]
+    return cleaned.strip()
+
+
+def _infer_deterministic_tool(clean_text: str) -> Optional[Dict[str, Any]]:
+    """
+    Deterministic FSM fallback: if the LLM skips tool calling on an explicit GenUI
+    intent (a common multi-turn imitation quirk), resolve the exact tool safely.
+    """
+    q = clean_text.lower()
+
+    if any(k in q for k in ("github", "commit", "commits", "recent push", "open source", "open-source", "repo")):
+        if "project" not in q and "detail" not in q:
+            return {"name": "get_github_activity", "args": {}}
+
+    if any(k in q for k in ("skill", "tech stack", "technologies", "frameworks", "proficienc")):
+        return {"name": "show_skills", "args": {}}
+
+    if any(k in q for k in ("certif", "credential", "ai-103", "ai-102", "ai-900", "gh-900", "azure ai")):
+        return {"name": "show_certifications", "args": {}}
+
+    if any(k in q for k in ("experience", "internship", "career", "work history", "elverve", "edunet")):
+        return {"name": "show_experience", "args": {}}
+
+    if any(k in q for k in ("featured project", "your project", "all project", "show project", "list project", "see project")):
+        return {"name": "show_projects", "args": {}}
+
+    matched_proj = data_service.find_project(clean_text)
+    if matched_proj and any(k in q for k in ("tell me about", "detail", "explain", "architecture", "project")):
+        return {"name": "get_project_details", "args": {"project_name": matched_proj["name"]}}
+
+    return None
+
+
+async def _create_completion(**kwargs):
+    """Call chat completions preferring non-thinking fast mode, falling back if unsupported."""
+    try:
+        return await client.chat.completions.create(reasoning_effort="none", **kwargs)
+    except Exception as exc:
+        msg = str(exc).lower()
+        if "reasoning_effort" in msg or "unrecognized" in msg or "invalid" in msg:
+            return await client.chat.completions.create(**kwargs)
+        raise
 
 
 async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict[str, Any]:
@@ -58,7 +114,7 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
 
     try:
         # Step 1: Initial call to Groq
-        response = await client.chat.completions.create(
+        response = await _create_completion(
             model=GROQ_MODEL,
             messages=history,
             tools=TEXT_TOOLS,
@@ -84,7 +140,7 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
             ]
             history.append({
                 "role": "assistant",
-                "content": message.content or None,
+                "content": _clean_model_text(message.content) or None,
                 "tool_calls": clean_tool_calls,
             })
 
@@ -106,17 +162,50 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
                 })
 
             # Step 3: Follow-up call for natural language synthesis
-            follow_up = await client.chat.completions.create(
+            follow_up = await _create_completion(
                 model=GROQ_MODEL,
                 messages=history,
                 temperature=TEMPERATURE,
                 max_tokens=MAX_TOKENS_RESPONSE,
             )
-            final_response = follow_up.choices[0].message.content or ""
+            final_response = _clean_model_text(follow_up.choices[0].message.content)
         else:
-            final_response = message.content or ""
+            fallback_tool = _infer_deterministic_tool(clean_text)
+            if fallback_tool:
+                func_name = fallback_tool["name"]
+                args = fallback_tool["args"]
+                tools_called.append(func_name)
+                tool_result = await execute_text_tool(func_name, args, sess_key)
+                synthetic_id = f"call_{func_name}_fallback"
+                history.append({
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [{
+                        "id": synthetic_id,
+                        "type": "function",
+                        "function": {
+                            "name": func_name,
+                            "arguments": json.dumps(args),
+                        }
+                    }],
+                })
+                history.append({
+                    "role": "tool",
+                    "tool_call_id": synthetic_id,
+                    "content": json.dumps(tool_result),
+                })
+                follow_up = await _create_completion(
+                    model=GROQ_MODEL,
+                    messages=history,
+                    temperature=TEMPERATURE,
+                    max_tokens=MAX_TOKENS_RESPONSE,
+                )
+                final_response = _clean_model_text(follow_up.choices[0].message.content)
+            else:
+                final_response = _clean_model_text(message.content)
 
-        final_response = final_response.strip()
+        if not final_response:
+            final_response = "Done — I have pulled that up on screen for you."
 
         # Step 4: Synchronize turns back into canonical session memory
         session_manager.add_turn(sess_key, role="user", content=clean_text, source="text")

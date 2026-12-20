@@ -9,32 +9,45 @@ class MediaHandler {
         this.analyser = null;
         this.freqData = null;
         this.analyserLoopRunning = false;
+        this._initPromise = null;
     }
 
     async initializeAudio() {
-        if (!this.audioContext) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            try {
-                this.audioContext = new AudioCtx({ sampleRate: 48000 });
-            } catch (_) {
-                this.audioContext = new AudioCtx();
-            }
-            
-            try {
-                await this.audioContext.audioWorklet.addModule("/static/js/pcm-processor.js");
-            } catch (err) {
-                console.warn("[MediaHandler] AudioWorklet module load notice:", err);
-            }
+        if (!this._initPromise) {
+            this._initPromise = (async () => {
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    try {
+                        this.audioContext = new AudioCtx({ sampleRate: 48000 });
+                    } catch (_) {
+                        this.audioContext = new AudioCtx();
+                    }
 
-            this.analyser = this.audioContext.createAnalyser();
-            this.analyser.fftSize = 64;
-            this.analyser.smoothingTimeConstant = 0.6;
-            this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
-            this.startAnalyserLoop();
+                    try {
+                        await this.audioContext.audioWorklet.addModule("/static/js/pcm-processor.js");
+                    } catch (err) {
+                        console.warn("[MediaHandler] AudioWorklet module load notice:", err);
+                    }
+
+                    this.analyser = this.audioContext.createAnalyser();
+                    this.analyser.fftSize = 64;
+                    this.analyser.smoothingTimeConstant = 0.6;
+                    this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+                    this.startAnalyserLoop();
+                } catch (err) {
+                    this._initPromise = null;
+                    throw err;
+                }
+            })();
         }
-        
-        if (this.audioContext.state === "suspended") {
-            await this.audioContext.resume();
+
+        await this._initPromise;
+
+        if (this.audioContext && this.audioContext.state === "suspended") {
+            await Promise.race([
+                this.audioContext.resume().catch(() => {}),
+                new Promise((resolve) => setTimeout(resolve, 150)),
+            ]);
         }
     }
 
@@ -62,6 +75,10 @@ class MediaHandler {
     }
 
     async startAudio(onAudioData) {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+            throw new Error("Microphone API is unavailable in this browser context.");
+        }
+
         await this.initializeAudio();
 
         this.mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -72,26 +89,31 @@ class MediaHandler {
             },
         });
 
-        const source = this.audioContext.createMediaStreamSource(this.mediaStream);
-        this.audioWorkletNode = new AudioWorkletNode(this.audioContext, "pcm-processor");
+        try {
+            const source = this.audioContext.createMediaStreamSource(this.mediaStream);
+            this.audioWorkletNode = new AudioWorkletNode(this.audioContext, "pcm-processor");
 
-        this.audioWorkletNode.port.onmessage = (event) => {
-            if (!this.isRecording) {
-                return;
-            }
-            const downsampled = this.downsampleBuffer(event.data, this.audioContext.sampleRate, 16000);
-            const pcm16 = this.convertFloat32ToInt16(downsampled);
-            onAudioData(pcm16);
-        };
+            this.audioWorkletNode.port.onmessage = (event) => {
+                if (!this.isRecording) {
+                    return;
+                }
+                const downsampled = this.downsampleBuffer(event.data, this.audioContext.sampleRate, 16000);
+                const pcm16 = this.convertFloat32ToInt16(downsampled);
+                onAudioData(pcm16);
+            };
 
-        source.connect(this.audioWorkletNode);
+            source.connect(this.audioWorkletNode);
 
-        const muteGain = this.audioContext.createGain();
-        muteGain.gain.value = 0;
-        this.audioWorkletNode.connect(muteGain);
-        muteGain.connect(this.audioContext.destination);
+            const muteGain = this.audioContext.createGain();
+            muteGain.gain.value = 0;
+            this.audioWorkletNode.connect(muteGain);
+            muteGain.connect(this.audioContext.destination);
 
-        this.isRecording = true;
+            this.isRecording = true;
+        } catch (err) {
+            this.stopAudio();
+            throw err;
+        }
     }
 
     stopAudio() {
@@ -110,7 +132,7 @@ class MediaHandler {
         if (!arrayBuffer || arrayBuffer.byteLength === 0) return;
 
         // Auto-initialize AudioContext if not already created (e.g. for text-initiated responses)
-        if (!this.audioContext) {
+        if (!this._initPromise || !this.audioContext || !this.analyser) {
             await this.initializeAudio();
         }
 

@@ -1,10 +1,10 @@
 import os
 import sys
 
-# Ensure backend directory is in python module search path
 current_dir = os.path.dirname(os.path.abspath(__file__))
-if current_dir not in sys.path:
-    sys.path.insert(0, current_dir)
+backend_dir = os.path.join(current_dir, "backend")
+if backend_dir not in sys.path:
+    sys.path.insert(0, backend_dir)
 
 import uvicorn
 
@@ -15,6 +15,14 @@ if __name__ == "__main__":
     except ValueError:
         port = 9000
 
-    print(f"[APPSAIL] Starting Uvicorn on 0.0.0.0:{port}...")
-    uvicorn.run("backend.app:app", host="0.0.0.0", port=port, log_level="info")
-
+    print(f"[RUNNER] Starting Uvicorn on 0.0.0.0:{port}...")
+    uvicorn.run(
+        "app:app",
+        host="0.0.0.0",
+        port=port,
+        app_dir=backend_dir,
+        workers=1,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+        log_level="info",
+    )
