@@ -10,6 +10,9 @@ services:
     environment:
       - HOST=0.0.0.0
       - PORT=8000
+      - OKF_DB_PATH=/app/backend/data/okf/okf.db
+    volumes:
+      - okf_data:/app/backend/data/okf
     expose:
       - "8000"
     healthcheck:
@@ -39,3 +42,4 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  okf_data:

@@ -9,8 +9,8 @@
         Referrer-Policy "strict-origin-when-cross-origin"
     }
 
-    # Unbuffered Server-Sent Events stream
-    @sse path /events*
+    # Unbuffered Server-Sent Events & MCP streams
+    @sse path /events* /mcp*
     handle @sse {
         reverse_proxy portfolio:8000 {
             flush_interval -1

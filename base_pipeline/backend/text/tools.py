@@ -154,6 +154,21 @@ TEXT_TOOLS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "query_knowledge",
+            "description": "Queries Pradeep's Ontology-grounded Knowledge Graph (OKF) across projects, skills, philosophy concepts, open-source PRs, and career milestones.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Topic, concept, technology, PR, or question to retrieve from the knowledge graph"},
+                    "hops": {"type": "integer", "description": "Graph traversal depth (1 or 2). Default 1."}
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "open_link",
             "description": "Opens an external URL (e.g. GitHub repository, LinkedIn profile, or live demo) on the visitor's screen.",
             "parameters": {
@@ -173,7 +188,38 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
     Executes a requested tool function and broadcasts GenUI updates to session_id.
     """
     if name in ("get_about", "show_about"):
-        return data_service.get_about_data()
+        about = data_service.get_about_data()
+        okf_ids = [about["okf_id"]] if about.get("okf_id") else []
+        return {**about, "_okf_ids": okf_ids}
+
+    elif name == "query_knowledge":
+        query = (args.get("query") or "").strip()
+        hops = min(2, max(1, int(args.get("hops", 1) or 1)))
+        res = data_service.query_okf_public(query, hops=hops, limit=5)
+        compact_matched = [
+            {
+                "id": n["id"],
+                "type": n["type"],
+                "title": n["title"],
+                "summary": n["summary"],
+                "maturity": n.get("maturity", ""),
+                "github_url": (n.get("attributes") or {}).get("github_url"),
+                "url": (n.get("attributes") or {}).get("url") or (n.get("attributes") or {}).get("live_url"),
+                "state": (n.get("attributes") or {}).get("state"),
+            }
+            for n in res.get("matched_nodes", [])
+        ]
+        compact_related = [
+            {"id": n["id"], "type": n["type"], "title": n["title"]}
+            for n in res.get("related_nodes", [])[:8]
+        ]
+        return {
+            "query": query,
+            "matched": compact_matched,
+            "related": compact_related,
+            "edges": res.get("edges", [])[:12],
+            "_okf_ids": res.get("retrieved_ids", []),
+        }
 
     elif name in ("show_projects", "get_projects"):
         data = data_service.get_projects_data()
@@ -205,7 +251,8 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
         return {
             "success": True,
             "count": len(cards),
-            "projects": [p["name"] for p in cards]
+            "projects": [p["name"] for p in cards],
+            "_okf_ids": [p["okf_id"] for p in data.get("projects", []) if p.get("okf_id")],
         }
 
     elif name in ("get_project_details", "get_project"):
@@ -231,7 +278,8 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
                 "type": "show_project",
                 "project": project_copy
             })
-            return {"found": True, "project": project_copy}
+            okf_ids = [project_copy["okf_id"]] if project_copy.get("okf_id") else []
+            return {"found": True, "project": project_copy, "_okf_ids": okf_ids}
 
         # Fallback to direct repo commit search
         try:
@@ -266,8 +314,10 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
 
     elif name == "get_best_project":
         return {
-            "flagship": "Hospital Voice AI Assistant",
-            "differentiators": ["Voice AI", "Agentic AI", "Sub-800ms latency", "Deterministic FSMs", "Generative UI"]
+            "flagship_live": "Conversational 3D Agentic Portfolio (Live on Oracle Cloud Always Free)",
+            "flagship_industry_work": "Enterprise Multi-Agent L1 IT Support & SOP Governance Platform (Elverve Internal Work · Developed & Tested)",
+            "notable_open_source": "ZeroKey (18 GitHub Stars) & Agent-Skills (agent-eval-tracer / isolate-verify-integrate)",
+            "differentiators": ["Bounded Autonomy & Deterministic FSMs", "Voice AI (Gemini Live, Pipecat, LiveKit)", "AST Sandboxing & Layer-Isolated Eval"]
         }
 
     elif name in ("show_skills", "get_skills"):

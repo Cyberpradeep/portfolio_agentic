@@ -13,13 +13,20 @@
 !/README.md
 !/render.yaml
 
-# Allow the base_pipeline project files and OCI deployment files.
+# Allow the base_pipeline project files, docs, and OCI deployment files.
 !/base_pipeline/
 !/base_pipeline/**
 !/deploy/
 !/deploy/**
+!/docs/
+!/docs/**
 
-# Ignore data backups and zip files
+# Ignore runtime OKF SQLite database & backups
+base_pipeline/backend/data/okf/
+base_pipeline/backend/data/okf/**
+*.db
+*.db-wal
+*.db-shm
 base_pipeline/**/data_backup_old/
 base_pipeline/**/data_backup_old/**
 *.zip

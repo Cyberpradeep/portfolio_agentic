@@ -6,6 +6,7 @@ synchronizing with the canonical session memory, and dispatching GenUI updates.
 
 import json
 import re
+import time
 from typing import Any, Dict, List, Optional
 from openai import AsyncOpenAI
 
@@ -71,6 +72,9 @@ def _infer_deterministic_tool(clean_text: str) -> Optional[Dict[str, Any]]:
     if matched_proj and any(k in q for k in ("tell me about", "detail", "explain", "architecture", "project")):
         return {"name": "get_project_details", "args": {"project_name": matched_proj["name"]}}
 
+    if any(k in q for k in ("philosophy", "okf", "knowledge graph", "pr ", "pull request", "harness2", "openhands", "perplexity", "bounded autonomy", "masking", "proteus", "zerokey", "monospend")):
+        return {"name": "query_knowledge", "args": {"query": clean_text, "hops": 1}}
+
     return None
 
 
@@ -110,7 +114,9 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
     history.append({"role": "user", "content": clean_text})
 
     tools_called: List[str] = []
+    okf_nodes_retrieved: List[str] = []
     final_response = ""
+    t0 = time.perf_counter()
 
     try:
         # Step 1: Initial call to Groq
@@ -154,6 +160,10 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
                     args = {}
 
                 tool_result = await execute_text_tool(func_name, args, sess_key)
+                if isinstance(tool_result, dict):
+                    for nid in tool_result.pop("_okf_ids", []) or []:
+                        if nid not in okf_nodes_retrieved:
+                            okf_nodes_retrieved.append(nid)
 
                 history.append({
                     "role": "tool",
@@ -176,6 +186,10 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
                 args = fallback_tool["args"]
                 tools_called.append(func_name)
                 tool_result = await execute_text_tool(func_name, args, sess_key)
+                if isinstance(tool_result, dict):
+                    for nid in tool_result.pop("_okf_ids", []) or []:
+                        if nid not in okf_nodes_retrieved:
+                            okf_nodes_retrieved.append(nid)
                 synthetic_id = f"call_{func_name}_fallback"
                 history.append({
                     "role": "assistant",
@@ -211,7 +225,21 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
         session_manager.add_turn(sess_key, role="user", content=clean_text, source="text")
         session_manager.add_turn(sess_key, role="assistant", content=final_response, source="text", tools_called=tools_called)
 
-        # Step 5: Broadcast assistant text & turn completion strictly to this session
+        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        trace_payload = {
+            "track": "text",
+            "model": GROQ_MODEL,
+            "latency_ms": latency_ms,
+            "tools_called": tools_called,
+            "okf_nodes_retrieved": okf_nodes_retrieved,
+            "state": "complete",
+        }
+
+        # Step 5: Broadcast trace, assistant text & turn completion strictly to this session
+        await connection_registry.broadcast_to_session(sess_key, {
+            "type": "trace_update",
+            "trace": trace_payload
+        })
         await connection_registry.broadcast_to_session(sess_key, {
             "type": "assistant",
             "text": final_response
@@ -223,6 +251,7 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
         return {
             "response": final_response,
             "tools_called": tools_called,
+            "trace": trace_payload,
             "session_id": sess_key
         }
 

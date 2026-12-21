@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=JetBrains+Mono:wght@400..700&family=Space+Grotesk:wght@400..700&display=swap" rel="stylesheet" />
   
-  <link rel="stylesheet" href="/static/css/style.css?v=89" />
+  <link rel="stylesheet" href="/static/css/style.css?v=92" />
 </head>
 <body class="portfolio-theme">
 
@@ -102,9 +102,25 @@
             </svg>
           </a>
         </div>
+        <button id="fitAnalyzerNavBtn" class="nav-link nav-trace-btn" type="button" aria-label="Open Job Description Role Fit Analyzer">JD Fit</button>
+        <button id="traceToggleBtn" class="nav-link nav-trace-btn" type="button" popovertarget="traceDrawer" aria-label="Open Real-Time Trace Inspector">Trace</button>
         <button id="contactModalBtn" class="nav-cta-btn" type="button">Contact</button>
       </nav>
     </header>
+
+    <!-- Collapsed-by-Default Real-Time Trace Inspector Drawer (Native Top-Layer Popover) -->
+    <aside id="traceDrawer" popover aria-labelledby="traceDrawerTitle" class="trace-drawer">
+      <div class="trace-drawer-header">
+        <div>
+          <span class="trace-eyebrow">TELEMETRY // LIVE PIPELINE TRACE</span>
+          <h2 id="traceDrawerTitle" class="trace-title">Runtime &amp; OKF Inspector</h2>
+        </div>
+        <button type="button" id="traceCloseBtn" class="trace-close-btn" popovertarget="traceDrawer" popovertargetaction="hide" aria-label="Close Trace Inspector">×</button>
+      </div>
+      <div id="traceBody" class="trace-body">
+        <p class="trace-empty">Waiting for the next voice, text, or fit-analysis turn to capture live measurements.</p>
+      </div>
+    </aside>
 
     <!-- Main Editorial Stage Grid -->
     <main class="stage-container">
@@ -131,32 +147,9 @@
         <!-- Current Active AI Statement -->
         <div id="convActive" class="conv-active">
           <h2 class="active-statement">
-            I am Pradeep's AI Digital Twin. Ask about my Voice AI pipelines, deterministic agent architectures, or explore my live projects below.
+            I am Pradeep's AI Digital Twin. Ask about my Voice AI pipelines, deterministic agent architectures, or explore my work.
           </h2>
         </div>
-
-        <!-- Suggested Editorial Inquiries -->
-        <div id="promptSparks" class="prompt-sparks" aria-label="Suggested inquiries">
-          <span class="sparks-label">EXPLORE //</span>
-          <div class="sparks-track">
-            <button type="button" class="spark-chip" data-query="Show me your featured Voice AI and Agentic AI projects">
-              <span class="spark-index">01</span>
-              <span class="spark-text">Voice AI &amp; Agentic Projects</span>
-              <span class="spark-arrow" aria-hidden="true">→</span>
-            </button>
-            <button type="button" class="spark-chip" data-query="Explain your deterministic FSM and context engineering architecture">
-              <span class="spark-index">02</span>
-              <span class="spark-text">Architecture &amp; FSM Philosophy</span>
-              <span class="spark-arrow" aria-hidden="true">→</span>
-            </button>
-            <button type="button" class="spark-chip" data-query="Show me your recent GitHub activity and tech stack">
-              <span class="spark-index">03</span>
-              <span class="spark-text">Live GitHub &amp; Tech Stack</span>
-              <span class="spark-arrow" aria-hidden="true">→</span>
-            </button>
-          </div>
-        </div>
-
 
       </section>
 
@@ -207,7 +200,6 @@
             </span>
             <span class="voice-standby-dot" aria-hidden="true"></span>
           </button>
-          <span class="dock-green-divider" aria-hidden="true"></span>
           <div id="inputShell" class="dock-input-shell">
             <input id="textInput" type="text" placeholder="Ask anything" aria-label="Ask anything" autocomplete="off" />
             <button id="sendBtn" class="dock-send-btn is-disabled" type="button" aria-label="Send query" disabled>
@@ -237,7 +229,7 @@
   <script src="/static/js/media-handler.js?v=2"></script>
   <script src="/static/js/gemini-client.js?v=62"></script>
   <script type="module" src="/static/js/avatar.js?v=103"></script>
-  <script type="module" src="/static/js/main.js?v=96"></script>
+  <script type="module" src="/static/js/main.js?v=98"></script>
 
 </body>
 </html>

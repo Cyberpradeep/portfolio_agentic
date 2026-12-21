@@ -13,11 +13,11 @@ import warnings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 import asyncio
+from contextlib import asynccontextmanager, suppress
 import json
 import re
 import time
 import uuid
-from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
@@ -35,11 +35,18 @@ from config import (
     MAX_VOICE_SESSIONS,
     MAX_VOICE_SESSIONS_PER_IP,
     MODEL_PATH,
+    OKF_SYNC_INTERVAL_SECONDS,
     PORT,
     TEXT_RATE_LIMIT_PER_MIN,
     VOICE_MODEL,
 )
 from core.connection_registry import connection_registry
+from core.okf.api import okf_router
+from core.okf.fit_analyzer import analyze_role_fit
+from core.okf.mcp_server import mcp_router
+from core.okf.seed import seed_okf_graph
+from core.okf.store import okf_store
+from core.okf.sync import run_periodic_okf_sync
 from core.rate_limiter import VoiceConcurrencyGuard, get_client_ip, rate_limiter
 from core.services import email_service
 from core.services.data_service import preload_all_data
@@ -56,12 +63,24 @@ voice_guard = VoiceConcurrencyGuard(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Preload knowledge base JSONs into memory for zero-latency queries
+    # Preload knowledge base JSONs and initialize persistent OKF graph
     preload_all_data()
-    yield
+    seed_okf_graph(okf_store)
+    sync_task = asyncio.create_task(
+        run_periodic_okf_sync(okf_store, interval_seconds=OKF_SYNC_INTERVAL_SECONDS)
+    )
+    try:
+        yield
+    finally:
+        sync_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await sync_task
 
 
 app = FastAPI(title="Pradeep Selladurai AI Digital Twin", lifespan=lifespan)
+
+app.include_router(okf_router)
+app.include_router(mcp_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -198,6 +217,40 @@ async def send_text(message: TextMessage, request: Request):
     print(f"[TEXT_INPUT] session={sid} query={text!r}")
     res = await handle_text_query(text, session_id=sid)
     return {"ok": True, "mode": "text", **res}
+
+
+class FitAnalyzeRequest(BaseModel):
+    jd_text: str
+    session_id: Optional[str] = None
+
+
+@app.post("/api/fit-analyze")
+async def fit_analyze(payload: FitAnalyzeRequest, request: Request):
+    client_ip = get_client_ip(request)
+    allowed, retry_after = rate_limiter.allow("fit", client_ip, 10)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded. Please wait {retry_after}s before another analysis.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    jd_text = (payload.jd_text or "").strip()
+    if len(jd_text) < 10 or len(jd_text) > 8000:
+        raise HTTPException(status_code=400, detail="Job description must be between 10 and 8000 characters.")
+
+    analysis = await analyze_role_fit(jd_text)
+    sid = payload.session_id
+    if sid:
+        trace = {
+            "track": "fit-analyzer",
+            "latency_ms": analysis.get("latency_ms"),
+            "tools_called": ["analyze_role_fit"],
+            "okf_nodes_retrieved": analysis.get("okf_nodes_retrieved", []),
+            "state": "complete",
+        }
+        await connection_registry.broadcast_to_session(sid, {"type": "trace_update", "trace": trace})
+    return {"ok": True, "analysis": analysis}
 
 
 # --------------------------------------------------------------------------

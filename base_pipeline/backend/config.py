@@ -47,3 +47,10 @@ SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "")
 # GitHub Settings
 GITHUB_PAT = os.getenv("GITHUB_PAT", "")
 GITHUB_USERNAME = os.getenv("GITHUB_USERNAME", "Cyberpradeep")
+
+# Stage 2: OKF Knowledge Graph & Multi-Agent Settings
+OKF_DB_PATH = Path(os.getenv("OKF_DB_PATH", str(DATA_DIR / "okf" / "okf.db")))
+OKF_ADMIN_TOKEN = os.getenv("OKF_ADMIN_TOKEN", "")
+OKF_READ_TOKEN = os.getenv("OKF_READ_TOKEN", "")
+NOW_MD_URL = os.getenv("NOW_MD_URL", "")
+OKF_SYNC_INTERVAL_SECONDS = int(os.getenv("OKF_SYNC_INTERVAL_SECONDS", "1800"))

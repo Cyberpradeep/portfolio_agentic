@@ -323,3 +323,39 @@ async def get_user_recent_activity(
             "username": username,
             "error": f"Failed to fetch GitHub activity: {str(exc)}"
         }
+
+
+_pr_status_cache: dict[str, tuple[float, dict]] = {}
+
+
+async def get_pull_request_status(repo_slug: str, pr_number: int) -> dict:
+    """Fetch live GitHub PR state (open/closed/merged) with 5-minute TTL caching."""
+    cache_key = f"{repo_slug}#{pr_number}"
+    now = time.time()
+    cached = _pr_status_cache.get(cache_key)
+    if cached and (now - cached[0] < 300):
+        return cached[1]
+
+    url = f"https://api.github.com/repos/{repo_slug}/pulls/{int(pr_number)}"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, headers=_get_headers())
+        if resp.status_code != 200:
+            return {"ok": False, "status_code": resp.status_code, "repo": repo_slug, "number": pr_number}
+        data = resp.json()
+        merged = bool(data.get("merged_at"))
+        state = "merged" if merged else (data.get("state") or "unknown")
+        result = {
+            "ok": True,
+            "repo": repo_slug,
+            "number": int(pr_number),
+            "title": data.get("title", ""),
+            "state": state,
+            "merged": merged,
+            "url": data.get("html_url", f"https://github.com/{repo_slug}/pull/{pr_number}"),
+            "updated_at": data.get("updated_at", ""),
+        }
+        _pr_status_cache[cache_key] = (now, result)
+        return result
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "repo": repo_slug, "number": pr_number}

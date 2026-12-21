@@ -103,3 +103,28 @@ docker compose logs -f caddy
    - Test **"Explore silently"** → click a prompt chip → verify GenUI slate + Markdown text response.
    - Test **"Talk with me"** → allow microphone → verify greeting plays, barge-in stops audio cleanly, and switching to Text pauses voice.
    - Test **Contact / Resume** form → verify real delivery response.
+
+
+---
+
+## Stage 2 Upgrade: Persistent OKF Graph & Multi-Agent MCP
+
+When deploying Stage 2 on Oracle Cloud:
+
+1. Generate and add `OKF_ADMIN_TOKEN` to `~/portfolio_agentic/base_pipeline/.env`:
+   ```bash
+   python3 -c "import secrets; print('OKF_ADMIN_TOKEN=' + secrets.token_urlsafe(32))" >> ~/portfolio_agentic/base_pipeline/.env
+   ```
+2. Pull the latest code and rebuild with the persistent `okf_data` volume:
+   ```bash
+   cd ~/portfolio_agentic
+   git pull origin main
+   cd deploy/oci
+   docker compose up -d --build
+   ```
+3. Verify OKF endpoints:
+   ```bash
+   curl -s https://pradeep-twin.duckdns.org/llms.txt | head -n 25
+   curl -s https://pradeep-twin.duckdns.org/api/okf/public | head -c 300
+   ```
+4. See [docs/MULTI_AGENT_SETUP.md](../../docs/MULTI_AGENT_SETUP.md) to link Antigravity, Claude, ChatGPT Custom GPT Actions, and Grok to `https://pradeep-twin.duckdns.org/mcp` and `/api/okf/openapi.json`.

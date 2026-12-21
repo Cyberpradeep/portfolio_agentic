@@ -179,6 +179,18 @@ GEMINI_VOICE_TOOLS = [
             )
         ),
         types.FunctionDeclaration(
+            name="query_knowledge",
+            description="Queries Pradeep's Ontology-grounded Knowledge Graph (OKF) across projects, skills, philosophy concepts, open-source PRs, and career milestones.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "query": types.Schema(type=types.Type.STRING, description="Topic, project, PR, or architectural concept to query"),
+                    "hops": types.Schema(type=types.Type.INTEGER, description="Graph traversal depth (1 or 2)")
+                },
+                required=["query"]
+            )
+        ),
+        types.FunctionDeclaration(
             name="get_github_activity",
             description="Fetches live real-time GitHub commits, push events, and open-source contributions.",
             parameters=types.Schema(type=types.Type.OBJECT, properties={})
@@ -195,6 +207,28 @@ def register_voice_tools(llm, session_id: str):
     Binds tool callback handlers to the session's Gemini Live instance.
     All broadcast events are strictly scoped to session_id.
     """
+
+    async def query_knowledge(p: FunctionCallParams):
+        query = (p.arguments.get("query") or "").strip()
+        hops = min(2, max(1, int(p.arguments.get("hops", 1) or 1)))
+        res = data_service.query_okf_public(query, hops=hops, limit=4)
+        await connection_registry.broadcast_to_session(session_id, {
+            "type": "trace_update",
+            "trace": {
+                "track": "voice",
+                "state": "tool_executed",
+                "tools_called": ["query_knowledge"],
+                "okf_nodes_retrieved": res.get("retrieved_ids", []),
+            }
+        })
+        await p.result_callback({
+            "query": query,
+            "matched": [
+                {"id": n["id"], "type": n["type"], "title": n["title"], "summary": n["summary"], "maturity": n.get("maturity", "")}
+                for n in res.get("matched_nodes", [])
+            ],
+            "related": [{"id": n["id"], "title": n["title"]} for n in res.get("related_nodes", [])[:6]],
+        })
 
     async def get_about(p: FunctionCallParams):
         result = data_service.get_about_data()
@@ -313,14 +347,16 @@ def register_voice_tools(llm, session_id: str):
 
     async def get_best_project(p: FunctionCallParams):
         await p.result_callback({
-            "recommended_project": "Hospital Voice AI Assistant",
+            "recommended_projects": [
+                "Conversational 3D Agentic Portfolio (Live on Oracle Cloud Always Free)",
+                "Enterprise Multi-Agent L1 IT Support & SOP Governance (Elverve Work · Developed & Tested)",
+                "ZeroKey (18 GitHub Stars) & Agent-Skills",
+            ],
             "reason": [
-                "Voice AI",
-                "Agentic AI",
-                "Context Engineering",
-                "Function Calling",
-                "Telephony Integration",
-                "Client Project Experience"
+                "Bounded Autonomy & Deterministic FSMs",
+                "Voice AI (Gemini Live, Pipecat, LiveKit)",
+                "Context Engineering & Layer-Isolated Eval",
+                "AST Sandboxing & Generative UI",
             ]
         })
 
@@ -464,4 +500,5 @@ def register_voice_tools(llm, session_id: str):
     llm.register_function("show_projects", show_projects)
     llm.register_function("show_experience", show_experience)
     llm.register_function("show_certifications", show_certifications)
+    llm.register_function("query_knowledge", query_knowledge)
     llm.register_function("get_github_activity", get_github_activity)

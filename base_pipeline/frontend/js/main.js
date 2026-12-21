@@ -18,7 +18,10 @@ const unifiedDockEl = document.getElementById('unifiedDock');
 const switchToTextBtn = document.getElementById('switchToTextBtn');
 const switchToVoiceBtn = document.getElementById('switchToVoiceBtn');
 const contactModalBtn = document.getElementById('contactModalBtn');
-const promptSparksEl = document.getElementById('promptSparks');
+const fitAnalyzerNavBtn = document.getElementById('fitAnalyzerNavBtn');
+const traceToggleBtn = document.getElementById('traceToggleBtn');
+const traceDrawerEl = document.getElementById('traceDrawer');
+const traceBodyEl = document.getElementById('traceBody');
 // ==========================================================================
 // STATE
 // ==========================================================================
@@ -310,15 +313,7 @@ function setUserQueryBadge(text) {
   }
 }
 
-function dismissPromptSparks() {
-  if (!promptSparksEl) return;
-  promptSparksEl.classList.add('is-hidden');
-  setTimeout(() => {
-    if (promptSparksEl) {
-      promptSparksEl.style.display = 'none';
-    }
-  }, 380);
-}
+function dismissPromptSparks() {}
 
 function handleNewUserTurn(userQuery, preserveGenUI = false) {
   // Dismiss idle reasoning stream upon dialogue engagement
@@ -675,6 +670,12 @@ function handleServerPayload(payload) {
     case 'open_link':
       if (payload.url) {
         openSingleExternalWindow(payload.url);
+      }
+      break;
+
+    case 'trace_update':
+      if (payload.trace) {
+        updateTraceInspector(payload.trace);
       }
       break;
 
@@ -1330,6 +1331,182 @@ function resetInactivityWatchdog() {}
 function dismissIdleStream() {}
 
 // ==========================================================================
+// STAGE 2: TRACE INSPECTOR & JD FIT ANALYZER
+// ==========================================================================
+function updateTraceInspector(trace) {
+  if (!trace || !traceBodyEl) return;
+  if (traceToggleBtn) traceToggleBtn.classList.add('has-trace');
+
+  const track = escapeHtml(trace.track || 'text');
+  const latency = typeof trace.latency_ms === 'number' ? `${trace.latency_ms} ms` : 'Live stream';
+  const model = escapeHtml(trace.model || (track === 'voice' ? 'gemini-live' : 'groq'));
+  const state = escapeHtml(trace.state || 'complete');
+  const tools = Array.isArray(trace.tools_called) ? trace.tools_called : [];
+  const okfIds = Array.isArray(trace.okf_nodes_retrieved) ? trace.okf_nodes_retrieved : [];
+
+  const toolsHtml = tools.length
+    ? tools.map(t => `<span class="trace-chip">${escapeHtml(t)}</span>`).join('')
+    : '<span class="trace-chip">none</span>';
+
+  const okfHtml = okfIds.length
+    ? okfIds.map(id => `<span class="trace-chip">${escapeHtml(id)}</span>`).join('')
+    : '<span class="trace-chip">0 retrieved</span>';
+
+  traceBodyEl.innerHTML = `
+    <div class="trace-grid">
+      <div class="trace-metric-box">
+        <span class="trace-metric-label">Track</span>
+        <span class="trace-metric-value">${track}</span>
+      </div>
+      <div class="trace-metric-box">
+        <span class="trace-metric-label">Measured Latency</span>
+        <span class="trace-metric-value">${escapeHtml(latency)}</span>
+      </div>
+      <div class="trace-metric-box">
+        <span class="trace-metric-label">Model</span>
+        <span class="trace-metric-value">${model}</span>
+      </div>
+      <div class="trace-metric-box">
+        <span class="trace-metric-label">State</span>
+        <span class="trace-metric-value">${state}</span>
+      </div>
+    </div>
+    <div class="trace-section-label">Tools Invoked</div>
+    <div class="trace-chips">${toolsHtml}</div>
+    <div class="trace-section-label">OKF Nodes Retrieved</div>
+    <div class="trace-chips">${okfHtml}</div>
+  `;
+}
+
+function renderGenUIFitAnalyzer() {
+  clearGenUI();
+  lastGenUICall = { type: 'fit_analyzer' };
+  setGenUIOpen(true);
+
+  const slate = document.createElement('div');
+  slate.className = 'studio-slate slate-stagger';
+  slate.innerHTML = `
+    <div class="slate-header">
+      <span class="slate-tag">EVALUATION // PUBLIC OKF ROLE FIT</span>
+      <button class="slate-close-btn" type="button" aria-label="Close">ESC ×</button>
+    </div>
+
+    <h3 class="slate-title">Role Fit Analyzer</h3>
+    <p class="slate-lead">Paste a job description or role requirements to benchmark Pradeep's verified OKF graph — strengths and real gaps included.</p>
+
+    <form id="fitAnalyzeForm" novalidate>
+      <div class="fit-form-field">
+        <label for="fitJdInput" style="font-size: 12px; font-weight: 600;">Job Description or Requirements</label>
+        <span id="fitJdHint" class="fit-form-hint">Minimum 10 characters. Evaluated strictly against public verified records.</span>
+        <textarea
+          id="fitJdInput"
+          class="fit-textarea"
+          name="jd_text"
+          required
+          minlength="10"
+          maxlength="8000"
+          aria-describedby="fitJdHint"
+          placeholder="e.g. Looking for an AI Engineer experienced with LangGraph, real-time Voice AI (LiveKit/Pipecat), Python, and sandboxed tool execution..."
+        ></textarea>
+        <div id="fitJdError" class="fit-error-msg">Error: Enter at least 10 characters describing the role.</div>
+      </div>
+      <div class="slate-actions-row">
+        <button id="fitSubmitBtn" type="submit" class="slate-btn primary">Analyze Role Fit</button>
+      </div>
+    </form>
+    <div id="fitResultBox" class="fit-result-box" aria-live="polite"></div>
+  `;
+
+  slate.querySelector('.slate-close-btn').addEventListener('click', clearGenUI);
+  const form = slate.querySelector('#fitAnalyzeForm');
+  const textarea = slate.querySelector('#fitJdInput');
+  const submitBtn = slate.querySelector('#fitSubmitBtn');
+  const resultBox = slate.querySelector('#fitResultBox');
+
+  const syncAriaValidity = () => {
+    const valid = textarea.checkValidity();
+    textarea.classList.toggle('user-invalid-fallback', !valid);
+    textarea.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    textarea.setAttribute('aria-describedby', valid ? 'fitJdHint' : 'fitJdHint fitJdError');
+  };
+
+  textarea.addEventListener('blur', () => {
+    if (textarea.value.length > 0) syncAriaValidity();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    syncAriaValidity();
+    if (!textarea.checkValidity()) {
+      textarea.focus();
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Analyzing OKF...';
+    resultBox.innerHTML = '<p class="trace-empty">Cross-referencing OKF nodes &amp; verified artifacts...</p>';
+
+    try {
+      const res = await fetch('/api/fit-analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jd_text: textarea.value.trim(),
+          session_id: (geminiClient && geminiClient.sessionId) || null
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.analysis) {
+        resultBox.innerHTML = `<p class="trace-empty" style="color:#b91c1c;">${escapeHtml(data.detail || 'Analysis failed.')}</p>`;
+        return;
+      }
+
+      const a = data.analysis;
+      updateTraceInspector({
+        track: 'fit-analyzer',
+        latency_ms: a.latency_ms,
+        model: 'groq-okf',
+        tools_called: ['analyze_role_fit'],
+        okf_nodes_retrieved: a.okf_nodes_retrieved || [],
+        state: 'complete'
+      });
+
+      const evidenceHtml = (a.matched_evidence || []).map(item => `
+        <li style="margin-bottom:6px;">
+          <strong>${escapeHtml(item.requirement || '')}:</strong> ${escapeHtml(item.proof || '')}
+          ${item.okf_id ? `<span class="trace-chip" style="margin-left:4px;">${escapeHtml(item.okf_id)}</span>` : ''}
+        </li>
+      `).join('');
+
+      const gapsHtml = (a.gaps_or_ramps || []).map(g => `<li>${escapeHtml(g)}</li>`).join('');
+      const divesHtml = (a.recommended_deep_dives || []).map(d => `<button type="button" class="slate-chip fit-dive-btn" data-proj="${escapeHtml(d)}">${escapeHtml(d)} ↗</button>`).join('');
+
+      resultBox.innerHTML = `
+        <span class="fit-tier-pill">${escapeHtml(a.fit_tier || 'Evaluated')} · ${escapeHtml(a.target_role || 'Target Role')}</span>
+        <p class="slate-lead" style="margin-bottom: 10px;">${escapeHtml(a.summary || '')}</p>
+        ${evidenceHtml ? `<div class="trace-section-label">Verified OKF Evidence</div><ul class="slate-spec-list">${evidenceHtml}</ul>` : ''}
+        ${gapsHtml ? `<div class="trace-section-label">Gaps &amp; Ramp Areas</div><ul class="slate-spec-list">${gapsHtml}</ul>` : ''}
+        ${divesHtml ? `<div class="trace-section-label">Inspect Next</div><div class="trace-chips">${divesHtml}</div>` : ''}
+      `;
+
+      resultBox.querySelectorAll('.fit-dive-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sendUserQuery(`Tell me about your ${btn.dataset.proj} project in detail`, false);
+        });
+      });
+    } catch (_) {
+      resultBox.innerHTML = '<p class="trace-empty" style="color:#b91c1c;">Network error reaching fit analyzer.</p>';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Analyze Role Fit';
+    }
+  });
+
+  genuiContainerEl.appendChild(slate);
+  setTimeout(() => textarea.focus(), 60);
+}
+
+// ==========================================================================
 // QUERY DISPATCHER
 // ==========================================================================
 let latestTextRequestId = 0;
@@ -1377,6 +1554,9 @@ function sendUserQuery(text, preserveGenUI = false) {
       } else if (res.ok) {
         const data = await res.json();
         if (reqId !== latestTextRequestId) return;
+        if (data && data.trace) {
+          updateTraceInspector(data.trace);
+        }
         // Fallback in case SSE channel is disconnected or lagged
         if (activeStatementEl && activeStatementEl.textContent === 'Synthesizing response...') {
           if (data && data.response) {
@@ -1618,16 +1798,18 @@ function setupEventListeners() {
 
   // (SFX operates automatically via procedural Web Audio synthesizer)
 
-  // --- Minimalist Prompt Sparks (Agentic Conversational Starters) ---
-  if (promptSparksEl) {
-    promptSparksEl.addEventListener('click', (e) => {
-      const sparkChip = e.target.closest('.spark-chip');
-      if (sparkChip) {
-        soundFX.playSubtleTap();
-        const query = sparkChip.getAttribute('data-query') || sparkChip.textContent.trim();
-        dismissPromptSparks();
-        sendUserQuery(query);
-      }
+  // --- JD Fit Analyzer Nav Button ---
+  if (fitAnalyzerNavBtn) {
+    fitAnalyzerNavBtn.addEventListener('click', () => {
+      soundFX.playSubtleTap();
+      renderGenUIFitAnalyzer();
+    });
+  }
+
+  // --- Trace Popover Feature Fallback (if browser lacks native Popover API) ---
+  if (traceToggleBtn && traceDrawerEl && !Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    traceToggleBtn.addEventListener('click', () => {
+      traceDrawerEl.classList.toggle(':popover-open');
     });
   }
 

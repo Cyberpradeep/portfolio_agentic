@@ -7,9 +7,24 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from config import DATA_DIR
+from core.okf.store import okf_store
 
-# In-memory storage for JSON datasets
+# In-memory storage for JSON datasets (fallback & certification/FAQ static enrichment)
 _CACHE: Dict[str, Any] = {}
+
+
+def _okf_ready() -> bool:
+    try:
+        return okf_store.count_nodes("public") > 0
+    except Exception:
+        return False
+
+
+def query_okf_public(query: str, hops: int = 1, limit: int = 5) -> Dict[str, Any]:
+    """Query public-scope OKF nodes & 1-2 hop graph neighborhood safely."""
+    if not _okf_ready():
+        return {"query": query, "scope": "public", "matched_nodes": [], "related_nodes": [], "edges": [], "retrieved_ids": []}
+    return okf_store.query_knowledge(query, scope="public", hops=hops, limit=limit)
 
 
 def _load(filename: str) -> Any:
@@ -39,10 +54,75 @@ def preload_all_data():
 
 
 def get_about_data() -> dict:
-    return _load("about.json")
+    base = dict(_load("about.json") or {})
+    if _okf_ready():
+        person = okf_store.get_node("person:pradeep_selladurai", scope="public")
+        if person:
+            attrs = person.get("attributes") or {}
+            edu = attrs.get("education") or {}
+            base.update({
+                "name": attrs.get("name", base.get("name", "Pradeep Selladurai")),
+                "title": attrs.get("title", base.get("title", "")),
+                "tagline": attrs.get("tagline", base.get("tagline", "")),
+                "summary": person.get("summary", base.get("summary", "")),
+                "location": attrs.get("location", base.get("location", "")),
+                "email": attrs.get("email", base.get("email", "")),
+                "github": attrs.get("github", base.get("github", "")),
+                "linkedin": attrs.get("linkedin", base.get("linkedin", "")),
+                "portfolio_url": attrs.get("portfolio_url", "https://pradeep-twin.duckdns.org"),
+                "cgpa": edu.get("cgpa", "8.4"),
+                "hsc_percentage": edu.get("hsc_percentage", "87%"),
+                "graduation_year": edu.get("graduation_year", 2027),
+                "education": edu or base.get("education", {}),
+                "target_roles": attrs.get("target_roles", []),
+                "okf_id": person["id"],
+            })
+    return base
+
+
+def _okf_project_to_dict(node: Dict[str, Any]) -> Dict[str, Any]:
+    attrs = node.get("attributes") or {}
+    techs = attrs.get("tech_stack") or attrs.get("technologies") or []
+    return {
+        "id": attrs.get("id") or node["id"].replace("proj:", ""),
+        "okf_id": node["id"],
+        "name": attrs.get("name") or node["title"],
+        "type": attrs.get("category") or attrs.get("status") or "Project",
+        "status": attrs.get("status") or node.get("maturity") or "",
+        "maturity": node.get("maturity") or "",
+        "summary": node.get("summary", ""),
+        "technologies": techs,
+        "features": attrs.get("highlights") or [],
+        "highlights": attrs.get("highlights") or [],
+        "github_url": attrs.get("github_url"),
+        "live_url": attrs.get("live_url"),
+        "aliases": node.get("aliases") or [],
+    }
 
 
 def get_projects_data() -> dict:
+    if _okf_ready():
+        nodes = okf_store.list_nodes(node_type="Project", scope="public", limit=50)
+        if nodes:
+            priority_order = {
+                "proj:portfolio_agentic": 0,
+                "proj:elverve_l1_support_agent": 1,
+                "proj:hospital_voice_ai": 2,
+                "proj:ai_voice_screening": 3,
+                "proj:zerokey": 4,
+                "proj:proteus": 5,
+                "proj:agent_skills": 6,
+                "proj:english_tutor": 7,
+                "proj:monospend": 8,
+                "proj:cactus_asset_agent": 9,
+                "proj:webflow_engine": 10,
+                "proj:genai_coach": 11,
+                "proj:pizzabot_foundry": 12,
+                "proj:email_spam_ml": 13,
+                "proj:canteen_preorder": 14,
+            }
+            nodes_sorted = sorted(nodes, key=lambda n: (priority_order.get(n["id"], 99), n["title"]))
+            return {"projects": [_okf_project_to_dict(n) for n in nodes_sorted]}
     return _load("projects.json")
 
 
@@ -114,7 +194,25 @@ def _format_skill_keys(section: Any, limit: int = 8) -> List[str]:
 
 
 def get_skill_quadrants() -> List[Dict[str, Any]]:
-    """Build 4-quadrant UI skill taxonomy directly from skills.json."""
+    """Build 4-quadrant UI skill taxonomy from public OKF Skill nodes, falling back to skills.json."""
+    if _okf_ready():
+        skill_nodes = okf_store.list_nodes(node_type="Skill", scope="public", limit=60)
+        if skill_nodes:
+            buckets: Dict[str, List[str]] = {
+                "Agentic & LLM Systems": [],
+                "Voice & Real-Time AI": [],
+                "Backend, Infra & Security": [],
+                "Languages & Applied ML": [],
+            }
+            for s in skill_nodes:
+                attrs = s.get("attributes") or {}
+                q_name = attrs.get("quadrant", "Languages & Applied ML")
+                label = attrs.get("name") or s["title"]
+                buckets.setdefault(q_name, [])
+                if label not in buckets[q_name] and len(buckets[q_name]) < 8:
+                    buckets[q_name].append(label)
+            return [{"title": k, "items": v} for k, v in buckets.items() if v]
+
     skills = get_skills_data()
 
     lang_backend = (
@@ -154,6 +252,25 @@ def get_skill_quadrants() -> List[Dict[str, Any]]:
 
 
 def get_experience_data() -> dict:
+    if _okf_ready():
+        exp_nodes = okf_store.list_nodes(node_type="Experience", scope="public", limit=20)
+        if exp_nodes:
+            ordered = sorted(exp_nodes, key=lambda n: 0 if "elverve" in n["id"] else 1)
+            experiences = []
+            for n in ordered:
+                attrs = n.get("attributes") or {}
+                experiences.append({
+                    "id": n["id"],
+                    "role": attrs.get("role", n["title"]),
+                    "company": attrs.get("company", ""),
+                    "period": attrs.get("period", ""),
+                    "type": attrs.get("type", ""),
+                    "location": attrs.get("location", ""),
+                    "description": n.get("summary", ""),
+                    "summary": n.get("summary", ""),
+                    "highlights": attrs.get("highlights", []),
+                })
+            return {"experiences": experiences, "professional_experience": experiences}
     return _load("experience.json")
 
 
@@ -162,7 +279,29 @@ def get_certifications_data() -> dict:
 
 
 def get_achievements_data() -> dict:
-    return _load("achievements.json")
+    base = dict(_load("achievements.json") or {})
+    if _okf_ready():
+        prs = okf_store.list_nodes(node_type="OpenSourcePR", scope="public", limit=25)
+        logs = okf_store.list_nodes(node_type="LogEntry", scope="public", limit=25)
+        base["open_source_prs"] = [
+            {
+                "id": p["id"],
+                "title": p["title"],
+                "state": (p.get("attributes") or {}).get("state", "open"),
+                "url": (p.get("attributes") or {}).get("url", ""),
+                "repo": (p.get("attributes") or {}).get("repo", ""),
+            }
+            for p in prs
+        ]
+        base["milestones"] = [
+            {
+                "id": l["id"],
+                "title": l["title"],
+                "summary": l.get("summary", ""),
+            }
+            for l in logs
+        ]
+    return base
 
 
 def get_faqs_data() -> dict:
