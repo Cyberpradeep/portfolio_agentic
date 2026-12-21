@@ -14,6 +14,9 @@ const textInputEl = document.getElementById('textInput');
 const sendBtn = document.getElementById('sendBtn');
 const talkBtn = document.getElementById('talkBtn');
 const talkBtnTextEl = document.getElementById('talkBtnText');
+const stopVoiceBtn = document.getElementById('stopVoiceBtn');
+const editorialColumnEl = document.getElementById('editorialColumn');
+const mobileTranscriptToggleBtn = document.getElementById('mobileTranscriptToggle');
 const unifiedDockEl = document.getElementById('unifiedDock');
 const switchToTextBtn = document.getElementById('switchToTextBtn');
 const switchToVoiceBtn = document.getElementById('switchToVoiceBtn');
@@ -71,6 +74,29 @@ function syncSendBtnState() {
   sendBtn.disabled = !hasText;
   sendBtn.classList.toggle('is-disabled', !hasText);
   sendBtn.classList.toggle('is-ready', hasText);
+}
+
+function setMobileTranscriptExpanded(expanded) {
+  if (!editorialColumnEl || !mobileTranscriptToggleBtn) return;
+  editorialColumnEl.classList.toggle('is-mobile-expanded', expanded);
+  mobileTranscriptToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  mobileTranscriptToggleBtn.textContent = expanded ? 'Hide text' : 'View text';
+}
+
+function endVoiceSession() {
+  isVoiceActive = false;
+  hasEverEngaged = false;
+  AvatarController.setVoiceActive(false);
+  mediaHandler.stopAudio();
+  mediaHandler.stopAudioPlayback();
+  geminiClient.disconnect({ paused: false });
+  AvatarController.setAvatarState('idle');
+  AvatarController.setSpeaking(false);
+  updateVoiceButtonUI(false);
+  if (activeStatementEl) {
+    activeStatementEl.textContent = 'Voice session ended. Click "Talk with Twin" to start a new conversation.';
+    activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
+  }
 }
 
 function pauseVoiceForTextMode() {
@@ -435,6 +461,17 @@ function handleAssistantStreamChunk(aiText, isFinal = false) {
       const distanceFromBottom = convActiveEl.scrollHeight - convActiveEl.scrollTop - convActiveEl.clientHeight;
       if (distanceFromBottom < 48) {
         convActiveEl.scrollTop = convActiveEl.scrollHeight;
+      }
+    }
+
+    // Option A on mobile: keep transcript tucked unless message contains clickable link or error
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      const hasLinkOrError = Boolean(
+        activeStatementEl.querySelector('a') ||
+        /^(error:|unable to reach|i encountered an issue)/i.test(currentStreamingChunk)
+      );
+      if (hasLinkOrError) {
+        setMobileTranscriptExpanded(true);
       }
     }
 
@@ -1615,6 +1652,10 @@ function updateVoiceButtonUI(isPaused = false) {
     }
   }
 
+  if (stopVoiceBtn) {
+    stopVoiceBtn.classList.toggle('is-hidden', !(isVoiceActive || isStandby));
+  }
+
   if (switchToVoiceBtn) {
     switchToVoiceBtn.classList.toggle('is-active', isVoiceActive);
     switchToVoiceBtn.classList.toggle('is-standby', isStandby);
@@ -1737,16 +1778,32 @@ function setupEventListeners() {
           handleMicStartFailure(err);
         }
       } else {
-        // Disengaging voice session (user paused or stopped)
+        // Pause active voice session cleanly (keeps Resume available; Stop button ends completely)
         isVoiceActive = false;
         AvatarController.setVoiceActive(false);
         mediaHandler.stopAudio();
         mediaHandler.stopAudioPlayback();
-        geminiClient.disconnect();
+        geminiClient.disconnect({ paused: true });
         AvatarController.setAvatarState('idle');
-        updateVoiceButtonUI();
+        AvatarController.setSpeaking(false);
+        updateVoiceButtonUI(true);
         resetInactivityWatchdog();
       }
+    });
+  }
+
+  if (stopVoiceBtn) {
+    stopVoiceBtn.addEventListener('click', () => {
+      soundFX.playRelayClick();
+      endVoiceSession();
+    });
+  }
+
+  if (mobileTranscriptToggleBtn) {
+    mobileTranscriptToggleBtn.addEventListener('click', () => {
+      soundFX.playSubtleTap();
+      const next = !editorialColumnEl?.classList.contains('is-mobile-expanded');
+      setMobileTranscriptExpanded(next);
     });
   }
 

@@ -3032,3 +3032,92 @@ html, body {
     width: auto;
   }
 }
+
+
+/* ==========================================================================
+   VOICE STOP CONTROL & MOBILE DECLUTTER (<= 640px)
+   ========================================================================== */
+
+.dock-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(185, 28, 28, 0.25);
+  background: rgba(254, 242, 242, 0.92);
+  color: #b91c1c;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-left: 4px;
+  margin-right: auto;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.dock-stop-btn:hover {
+  background: #fee2e2;
+}
+
+.dock-stop-btn:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 2px;
+}
+
+.dock-stop-btn.is-hidden {
+  display: none !important;
+}
+
+.mobile-transcript-toggle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  #traceToggleBtn {
+    display: none !important;
+  }
+
+  #convHistory {
+    display: none !important;
+  }
+
+  .mobile-transcript-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    margin-bottom: 6px;
+    padding: 5px 12px;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .editorial-column {
+    display: none !important;
+  }
+
+  .editorial-column.is-mobile-expanded {
+    display: flex !important;
+    order: 1;
+  }
+
+  .mobile-transcript-toggle {
+    order: 2;
+  }
+
+  .dock-stop-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
