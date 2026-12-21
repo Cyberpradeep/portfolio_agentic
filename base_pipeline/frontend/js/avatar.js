@@ -54,21 +54,23 @@ function getResponsiveCameraPreset(preset) {
   const aspect = width / height;
 
   if (aspect < 0.55) {
-    // Tall mobile portrait: pull back so TV head + shoulders sit comfortably with breathing room
+    // Tall mobile portrait: honest pullback (OrbitControls allows 1.5–8.0)
+    // Scales slightly further out on ultra-narrow phones (e.g. 360x820)
+    const zPull = Math.min(3.45, 3.05 * (0.48 / Math.max(aspect, 0.40)));
     return {
-      pos: new THREE.Vector3(0, 1.92, 5.10),
+      pos: new THREE.Vector3(0, 1.92, zPull),
       lookAt: new THREE.Vector3(0, 1.72, 0)
     };
   } else if (aspect < 0.85) {
     // Standard mobile & phablet portrait
     return {
-      pos: new THREE.Vector3(0, 1.90, 4.70),
+      pos: new THREE.Vector3(0, 1.90, 2.85),
       lookAt: new THREE.Vector3(0, 1.70, 0)
     };
   } else if (aspect < 1.05) {
     // Tablets in portrait / Square foldables: fixed exact framing
     return {
-      pos: new THREE.Vector3(0, 1.75, 4.80),
+      pos: new THREE.Vector3(0, 1.75, 3.10),
       lookAt: new THREE.Vector3(0, 1.55, 0)
     };
   } else if (height < 540) {
@@ -165,8 +167,9 @@ function initScene(canvasId) {
   renderer.domElement.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
   renderer.domElement.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
-  controls.minDistance = 2.6;
-  controls.maxDistance = 2.6;
+  // Keep zoom disabled, but allow responsive portrait/tablet camera distances without clamping to 2.6
+  controls.minDistance = 1.5;
+  controls.maxDistance = 8.0;
   controls.target.copy(cameraTarget.lookAt);
 
   controls.addEventListener('start', () => {

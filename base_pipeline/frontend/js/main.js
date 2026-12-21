@@ -1,4 +1,4 @@
-import { AvatarController } from './avatar.js';
+import { AvatarController } from './avatar.js?v=105';
 import { soundFX } from './soundFx.js';
 
 // ==========================================================================
