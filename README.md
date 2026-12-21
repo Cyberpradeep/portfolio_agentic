@@ -45,19 +45,53 @@ AI clients / bots ──▶ /mcp, /llms.txt, /llms-full.txt, /api/okf/* ──�
 
 ---
 
-## Core Components
+## Features
 
-| Part | Stack / Implementation | Purpose |
-| :--- | :--- | :--- |
-| **Voice Pipeline** | FastAPI WebSocket + Pipecat (`>=1.7.0,<2.0.0`) + Gemini Live (`gemini-3.1-flash-live-preview`) + RNNoise | Bidirectional PCM streaming with interruption handling and 60s inactivity pause |
-| **Text Agent** | Groq (`qwen/qwen3.8-27b`) via `AsyncOpenAI` + `<think>` stripping + deterministic fallback | Fast typed answers without spending Gemini Live quota |
-| **3D Stage** | Three.js `0.176.0`, Meshopt `.glb`, `1024×1024` canvas screen texture (`tvScreenManager.js`) | Interactive CRT-head character; displays verified credentials on screen |
-| **Knowledge Graph (OKF)** | SQLite + WAL + FTS5 (`base_pipeline/backend/core/okf/`) | Typed nodes/edges, GitHub repo/PR sync (`sync.py`), LLM draft importer (`importer.py`) |
-| **Remote MCP** | Streamable HTTP (`POST /mcp`) + SSE (`GET /mcp`, `POST /mcp/messages`) | Connects Antigravity, Claude, ChatGPT, and other MCP clients to the graph |
-| **Role Fit & Trace** | `POST /api/fit-analyze` + native top-layer `TRACE` popover | Checks a pasted job description against public graph facts; shows live turn telemetry |
-| **SEO / GEO** | `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, `/profile` | Server-rendered profile with JSON-LD `@graph` for search and AI crawlers |
-| **Contact & Resume** | `smtplib` (`smtp.gmail.com:587`) in worker threads | Sends contact form messages and PDF resume attachments via Gmail App Password |
-| **Protection** | Sliding-window IP rate limiter + `VoiceConcurrencyGuard` + fail-closed Bearer auth | Caps concurrent voice WebSockets and blocks unauthorized writes |
+### 1. JD Fit Analyzer (`POST /api/fit-analyze`)
+Paste a job description from the top bar (**`JD Fit`** on desktop, **`Menu → JD Fit Analyzer`** on mobile) to check fit against verified public data only.
+- Combines FTS5 keyword search (`query_knowledge(..., scope="public")`) with public `Project`, `Skill`, `Certification`, `OpenSourcePR`, and `Experience` nodes.
+- Returns structured JSON via Groq (`target_role`, `fit_tier`, `summary`, `matched_evidence` linked by `okf_id`, `gaps_or_ramps`, and `recommended_deep_dives`).
+- Prompt enforces honest gaps (instead of inflating fit) and keeps private Elverve repos undisclosed.
+- Falls back to deterministic keyword matching if `GROQ_API_KEY` is unset.
+
+### 2. Real-Time Trace Inspector (`TRACE`)
+A collapsed-by-default native HTML `popover` (`#traceDrawer`) in the desktop header (hidden on `<= 640px` mobile to keep navigation uncluttered).
+- Updates live over SSE (`trace_update` events) for text, voice, and fit-analysis turns.
+- Shows **Track** (`text` / `voice`), **Measured Latency** (`ms` or `Live stream`), **Model**, **State**, **Tools Invoked**, and **OKF Nodes Retrieved**.
+- Turns the `TRACE` indicator active once the first turn completes.
+
+### 3. Typed Knowledge Graph (OKF — SQLite + WAL + FTS5)
+Lives in `base_pipeline/backend/core/okf/` and persists in the `oci_okf_data` Docker volume.
+- **Node types:** `Person`, `Project`, `Skill`, `Concept`, `Experience`, `Certification`, `OpenSourcePR`, `GitHubRepo`, `LogEntry`, `MemoryFact`.
+- **Visibility gating:** `public`, `private`, and `draft`. All public routes, `/text`, `/audio`, `/api/fit-analyze`, and unauthenticated `/mcp` reads are locked to `scope="public"`.
+- **GitHub sync (`sync.py`):** Periodically refreshes recent public repos (`limit=12`) and live statuses of already-seeded `OpenSourcePR` nodes (never fabricates PRs).
+- **Draft importer (`importer.py`):** `POST /api/okf/import` extracts structured facts from raw notes or chat transcripts via Groq and saves every new node as `visibility="draft"` until manually promoted.
+
+### 4. Remote MCP Server (`pradeep-okf-brain`)
+Exposes the knowledge graph over both **Streamable HTTP** (`POST /mcp`) and **SSE** (`GET /mcp`, `POST /mcp/messages`, capped at 20 concurrent sessions).
+- **Public read tools:** `okf_search`, `okf_get_entity`
+- **Admin tools (`Authorization: Bearer <OKF_ADMIN_TOKEN>`):** `okf_upsert_node`, `okf_add_edge`, `okf_log_now`, `okf_list_drafts`, `okf_promote_draft`
+- Also serves `/api/okf/openapi.json` for ChatGPT Actions and connects directly to Antigravity, Claude, and other MCP clients (see [docs/MULTI_AGENT_SETUP.md](./docs/MULTI_AGENT_SETUP.md)).
+
+### 5. Dual-Track Voice & Text Continuity
+- **Voice (`WS /audio`):** FastAPI WebSocket + Pipecat (`>=1.7.0,<2.0.0`) + RNNoise + Gemini Live (`gemini-3.1-flash-live-preview`). Streams `16 kHz` PCM in and `24 kHz` out, flushes playback on barge-in (`InterruptionFrame`), and pauses cleanly after inactivity.
+- **Text (`POST /text`):** Groq (`qwen/qwen3.8-27b`) via `AsyncOpenAI` with `<think>` tag stripping and deterministic tool fallbacks so UI panels still open even when the LLM skips a tool call.
+- **Shared memory:** Both tracks read and write the same per-session `SessionManager` (including compressed conversation summaries).
+- **Context-aware dock:** Starting via *"Talk with me"* keeps `×` returning to a compact **`[ ⌨  (ılı Talk) ]`** pill; starting via *"Explore silently"* or switching to `⌨` returns to **`[ Ask anything...  (ılı) ]`**.
+
+### 6. GenUI Slates & In-Scene CRT Screen
+- Tool calls render structured panels (featured projects, experience timeline, skills, GitHub activity, certifications, contact form, JD Fit results) over `GET /events` SSE with deduplication.
+- Desktop shows a frameless left-stage panel with zero overlap over the avatar; mobile renders a warm frosted stone sheet. New voice or text turns auto-dismiss stale slates.
+- The Three.js character's `1024×1024` canvas monitor (`tvScreenManager.js`) displays live dialogue text, status, and verified certification badges inside the 3D scene.
+
+### 7. SEO, GEO & Static Fallback
+- `/profile` renders a plain, crawlable HTML dossier (experience, projects, PRs, certifications, FAQs) with Schema.org JSON-LD `@graph`.
+- Serves `/llms.txt`, `/llms-full.txt`, `/robots.txt`, `/sitemap.xml`, Open Graph image (`og-image.png`), and a `<noscript>` summary on `/` for search and AI crawlers.
+
+### 8. Contact Form & Resume Dispatch
+- `POST /api/contact` sends inquiries straight to `SENDER_EMAIL` with `Reply-To` set to the visitor's email.
+- `POST /api/resume` attaches and emails the resume PDF.
+- Both run `smtplib` (`smtp.gmail.com:587` + STARTTLS) inside worker threads (`asyncio.to_thread`) so active voice audio never stalls, protected by per-IP sliding-window rate limits.
 
 ---
 
