@@ -49,7 +49,7 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
         aliases=["Pradeep", "Prap", "Cyberpradeep", "Pradeep S"],
         attributes={
             "name": "Pradeep Selladurai",
-            "title": "AI & Agentic Systems Engineer",
+            "title": "AI engineering student and intern building agentic and voice systems",
             "tagline": "Building deterministic multi-agent workflows, real-time Voice AI pipelines, and reliable LLM infrastructure.",
             "location": "Tamil Nadu, India",
             "email": "pradeep07selladurai@gmail.com",

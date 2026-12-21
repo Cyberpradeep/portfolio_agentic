@@ -133,7 +133,7 @@ async def llms_full_txt():
     edu = p_attrs.get("education") or {}
 
     lines = [
-        "# Pradeep Selladurai — Complete Public AI Engineering Profile (GEO Dossier)",
+        "# Pradeep Selladurai — Complete Public Profile (GEO Dossier)",
         "",
         f"Canonical Website: {PUBLIC_SITE_URL}/",
         f"Structured HTML Profile: {PUBLIC_SITE_URL}/profile",
@@ -143,13 +143,14 @@ async def llms_full_txt():
         "",
         "## Who is Pradeep Selladurai?",
         (
-            "Pradeep Selladurai is an AI Engineer and final-year B.E. Computer Science and Engineering "
+            "Pradeep Selladurai is an AI engineering student and intern building agentic and voice systems. "
+            "He is a final-year B.E. Computer Science and Engineering "
             "(Cyber Security) student at Muthayammal Engineering College (Autonomous), Tamil Nadu, India, "
             f"graduating in {edu.get('graduation_year', 2027)} with a CGPA of {edu.get('cgpa', '8.4')} "
             f"(HSC {edu.get('hsc_percentage', '87%')}). He works as a Junior Software Engineer Intern at "
             "Elverve Technologies (since January 2026), building deterministic multi-agent workflows, "
             "real-time speech-to-speech Voice AI pipelines (Gemini Live, Pipecat, LiveKit), and LLM "
-            "sandboxing/evaluation infrastructure."
+            "sandboxing/evaluation tooling."
         ),
         "",
         "## Target Roles",
@@ -246,7 +247,7 @@ def _build_json_ld(b: Dict[str, Any]) -> str:
         "alternateName": ["Cyberpradeep", "Pradeep S"],
         "url": f"{PUBLIC_SITE_URL}/",
         "image": f"{PUBLIC_SITE_URL}/static/og-image.png",
-        "jobTitle": "AI & Agentic Systems Engineer",
+        "jobTitle": "Junior Software Engineer Intern",
         "description": b["person"].get("summary", ""),
         "worksFor": {"@type": "Organization", "name": "Elverve Technologies"},
         "alumniOf": {
@@ -411,14 +412,14 @@ async def profile_html():
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pradeep Selladurai — AI Engineer Profile, Projects &amp; FAQs</title>
-  <meta name="description" content="Complete technical profile of Pradeep Selladurai, AI &amp; Agentic Systems Engineer (Voice AI, LangGraph, Gemini Live, Pipecat, MCP). Verified projects, PRs, certifications, and FAQs." />
+  <title>Pradeep Selladurai — Profile, Projects &amp; FAQs</title>
+  <meta name="description" content="Profile of Pradeep Selladurai, an AI engineering student and intern building agentic and voice systems (Voice AI, LangGraph, Gemini Live, Pipecat, MCP). Verified projects, PRs, certifications, and FAQs." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="{_e(PUBLIC_SITE_URL)}/profile" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Profile" />
   <meta property="og:type" content="profile" />
   <meta property="og:url" content="{_e(PUBLIC_SITE_URL)}/profile" />
-  <meta property="og:title" content="Pradeep Selladurai — AI Engineer Profile, Projects &amp; FAQs" />
+  <meta property="og:title" content="Pradeep Selladurai — Profile, Projects &amp; FAQs" />
   <meta property="og:description" content="Deterministic multi-agent orchestration, real-time Voice AI, open-source contributions, and verified credentials." />
   <meta property="og:image" content="{_e(PUBLIC_SITE_URL)}/static/og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -471,7 +472,7 @@ async def profile_html():
     </header>
     <main>
       <section aria-labelledby="who">
-        <h1 id="who">Pradeep Selladurai — AI &amp; Agentic Systems Engineer</h1>
+        <h1 id="who">Pradeep Selladurai — AI Engineering Student &amp; Intern</h1>
         <p class="lead">{_e(b['person'].get('summary', ''))}</p>
         <p class="mono">B.E. CSE (Cyber Security) · {_e(edu.get('institution', 'Muthayammal Engineering College'))} · CGPA {_e(edu.get('cgpa', '8.4'))} · HSC {_e(edu.get('hsc_percentage', '87%'))} · Class of {_e(edu.get('graduation_year', 2027))} · Updated {_today_iso()}</p>
         <a class="cta" href="/">Launch Interactive Voice &amp; 3D Twin →</a>
