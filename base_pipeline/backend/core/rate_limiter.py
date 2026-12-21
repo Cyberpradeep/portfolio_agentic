@@ -10,30 +10,47 @@ from fastapi import Request, WebSocket
 
 
 def get_client_ip(conn: Request | WebSocket) -> str:
-    """Resolve real client IP, honoring reverse-proxy headers (Caddy / Render / OCI)."""
-    forwarded = conn.headers.get("x-forwarded-for")
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+    """Resolve real client IP, honoring reverse-proxy headers safely (Caddy / OCI)."""
     real_ip = conn.headers.get("x-real-ip")
     if real_ip and real_ip.strip():
         return real_ip.strip()
+    forwarded = conn.headers.get("x-forwarded-for")
+    if forwarded:
+        # Use the rightmost entry appended by the trusted edge proxy to resist client spoofing
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
     if conn.client and conn.client.host:
         return conn.client.host
     return "unknown"
 
 
 class SlidingWindowRateLimiter:
-    """Per-bucket sliding-window rate limiter (per-IP)."""
+    """Per-bucket sliding-window rate limiter (per-IP) with stale-key eviction."""
 
-    def __init__(self):
+    def __init__(self, max_keys: int = 4096):
         self._hits: Dict[str, Deque[float]] = defaultdict(deque)
+        self._max_keys = max_keys
+        self._last_prune = time.monotonic()
+
+    def _prune_stale(self, now: float, window_seconds: float) -> None:
+        cutoff = now - window_seconds
+        empty_keys = []
+        for k, dq in self._hits.items():
+            while dq and dq[0] <= cutoff:
+                dq.popleft()
+            if not dq:
+                empty_keys.append(k)
+        for k in empty_keys:
+            self._hits.pop(k, None)
+        self._last_prune = now
 
     def allow(self, bucket: str, ip: str, limit: int, window_seconds: float = 60.0) -> Tuple[bool, int]:
         if limit <= 0:
             return True, 0
         now = time.monotonic()
+        if (now - self._last_prune) >= 300.0 or len(self._hits) >= self._max_keys:
+            self._prune_stale(now, window_seconds)
         key = f"{bucket}:{ip}"
         q = self._hits[key]
         cutoff = now - window_seconds

@@ -37,7 +37,7 @@ def _sync_send_contact_email(user_email: str, user_message: str, email_subject: 
         return {"success": True, "message": "Email sent successfully"}
     except Exception as exc:
         print(f"[EMAIL_ERR] Failed sending contact email: {exc}")
-        return {"success": False, "error": str(exc)}
+        return {"success": False, "message": "Unable to send email right now. Please try again later."}
 
 
 def _sync_send_resume(user_email: str) -> Dict[str, Any]:
@@ -74,7 +74,7 @@ def _sync_send_resume(user_email: str) -> Dict[str, Any]:
         return {"success": True, "message": f"Resume dispatched successfully to {user_email}"}
     except Exception as exc:
         print(f"[RESUME_ERR] Failed sending resume to {user_email}: {exc}")
-        return {"success": False, "error": str(exc)}
+        return {"success": False, "message": "Unable to dispatch resume right now. Please try again later."}
 
 
 async def send_contact_email_async(user_email: str, user_message: str, email_subject: str) -> Dict[str, Any]:

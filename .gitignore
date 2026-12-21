@@ -11,6 +11,7 @@
 !/requirements.txt
 !/app.py
 !/README.md
+!/AGENTS.md
 !/render.yaml
 
 # Allow the base_pipeline project files, docs, and OCI deployment files.

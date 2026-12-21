@@ -326,23 +326,24 @@ async def request_resume(payload: ResumeRequest, request: Request):
 async def audio_socket(websocket: WebSocket):
     client_ip = get_client_ip(websocket)
     allowed, reason = voice_guard.try_acquire(client_ip)
-    await websocket.accept()
-    if not allowed:
-        try:
-            await websocket.send_json({"type": "error", "message": reason})
-            await websocket.close(code=1013, reason=reason)
-        except Exception:
-            pass
-        return
-
     try:
+        await websocket.accept()
+        if not allowed:
+            try:
+                await websocket.send_json({"type": "error", "message": reason})
+                await websocket.close(code=1013, reason=reason)
+            except Exception:
+                pass
+            return
+
         query_params = dict(websocket.query_params)
         session_id = query_params.get("session_id")
         if not session_id or not session_id.strip():
             session_id = f"sess_{int(time.time())}_{uuid.uuid4().hex[:6]}"
         await run_voice_session(websocket, session_id)
     finally:
-        voice_guard.release(client_ip)
+        if allowed:
+            voice_guard.release(client_ip)
 
 
 if __name__ == "__main__":

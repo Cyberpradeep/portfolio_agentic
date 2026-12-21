@@ -108,6 +108,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
 ]
 
 _sse_sessions: Dict[str, asyncio.Queue] = {}
+MAX_MCP_SSE_SESSIONS = 20
 
 
 def _jsonrpc_ok(req_id: Any, result: Any) -> Dict[str, Any]:
@@ -287,6 +288,8 @@ def handle_mcp_jsonrpc(payload: Dict[str, Any], admin: bool) -> Optional[Dict[st
 @mcp_router.get("/mcp")
 async def mcp_sse_stream(request: Request):
     """SSE transport endpoint for remote MCP clients that open GET /mcp."""
+    if len(_sse_sessions) >= MAX_MCP_SSE_SESSIONS:
+        return JSONResponse({"error": "Too many concurrent MCP SSE sessions."}, status_code=429)
     session_id = uuid.uuid4().hex
     queue: asyncio.Queue = asyncio.Queue(maxsize=32)
     _sse_sessions[session_id] = queue
