@@ -42,7 +42,8 @@ async def sync_github_to_okf(store: OKFStore) -> Dict[str, Any]:
     prs_updated = 0
 
     try:
-        repos: List[Dict[str, Any]] = await get_recent_pushed_repos(GITHUB_USERNAME, count=12)
+        repos_resp = await get_recent_pushed_repos(limit=12)
+        repos: List[Dict[str, Any]] = repos_resp.get("repos", []) if isinstance(repos_resp, dict) else (repos_resp or [])
         for repo in repos or []:
             name = (repo.get("name") or "").strip()
             if not name:

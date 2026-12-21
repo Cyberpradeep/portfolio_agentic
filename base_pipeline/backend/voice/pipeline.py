@@ -253,6 +253,7 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
             timeout_seconds=INACTIVITY_TIMEOUT_SECONDS + 30,
             on_timeout=on_inactivity_timeout,
         )
+        await connection_registry.broadcast_to_session(session_id, {"type": "voice_turn_start"})
         await connection_registry.broadcast_to_session(session_id, {"type": "status", "state": "listening"})
 
     @user_aggregator.event_handler("on_user_turn_stopped")

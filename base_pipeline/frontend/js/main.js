@@ -86,6 +86,7 @@ function setMobileTranscriptExpanded(expanded) {
 function endVoiceSession() {
   isVoiceActive = false;
   hasEverEngaged = false;
+  voiceTurnClearedGenUI = false;
   AvatarController.setVoiceActive(false);
   mediaHandler.stopAudio();
   mediaHandler.stopAudioPlayback();
@@ -93,6 +94,7 @@ function endVoiceSession() {
   AvatarController.setAvatarState('idle');
   AvatarController.setSpeaking(false);
   updateVoiceButtonUI(false);
+  clearGenUI();
   if (activeStatementEl) {
     activeStatementEl.textContent = 'Voice session ended. Click "Talk with Twin" to start a new conversation.';
     activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
@@ -564,6 +566,17 @@ function openSingleExternalWindow(rawUrl) {
 // ==========================================================================
 // SERVER PAYLOAD HANDLER
 // ==========================================================================
+let voiceTurnClearedGenUI = false;
+let lastToolGenUITimestamp = 0;
+
+function dismissStaleGenUIForNewVoiceTurn() {
+  // Ignore events emitted immediately after a tool opened a brand-new card for this turn
+  if (!voiceTurnClearedGenUI && isGenUIState && (Date.now() - lastToolGenUITimestamp) > 800) {
+    clearGenUI();
+    voiceTurnClearedGenUI = true;
+  }
+}
+
 function handleServerPayload(payload) {
   if (!payload || !payload.type) return;
 
@@ -573,9 +586,15 @@ function handleServerPayload(payload) {
   }
 
   switch (payload.type) {
+    case 'voice_turn_start': {
+      dismissStaleGenUIForNewVoiceTurn();
+      break;
+    }
+
     case 'user_stream': {
       const liveUserText = (payload.text || '').trim();
       if (liveUserText) {
+        dismissStaleGenUIForNewVoiceTurn();
         setUserQueryBadge(liveUserText);
         AvatarController.updateTranscript(`YOU: ${liveUserText}`);
       }
@@ -593,7 +612,8 @@ function handleServerPayload(payload) {
     case 'user': {
       const userText = (payload.text || '').trim();
       if (userText) {
-        handleNewUserTurn(userText);
+        const justOpenedNewCard = (Date.now() - lastToolGenUITimestamp) <= 1500;
+        handleNewUserTurn(userText, justOpenedNewCard);
       }
       break;
     }
@@ -608,6 +628,7 @@ function handleServerPayload(payload) {
 
     case 'turn_complete':
       currentStreamingChunk = '';
+      voiceTurnClearedGenUI = false;
       if (isVoiceActive) {
         AvatarController.setAvatarState('listening');
       } else {
@@ -620,6 +641,7 @@ function handleServerPayload(payload) {
     case 'status': {
       const state = payload.state || 'idle';
       if (state === 'listening') {
+        dismissStaleGenUIForNewVoiceTurn();
         AvatarController.setAvatarState('listening');
       } else if (state === 'thinking') {
         AvatarController.setAvatarState('thinking');
@@ -638,6 +660,8 @@ function handleServerPayload(payload) {
     case 'interruption':
       mediaHandler.stopAudioPlayback();
       currentStreamingChunk = '';
+      dismissStaleGenUIForNewVoiceTurn();
+      voiceTurnClearedGenUI = false;
       AvatarController.setSpeaking(false);
       AvatarController.setAvatarState(isVoiceActive ? 'listening' : 'idle');
       break;
@@ -734,10 +758,17 @@ function handleServerPayload(payload) {
 let lastGenUICall = null;
 
 let isGenUIState = false;
+let genUIExitTimer = null;
+
 function setGenUIOpen(isOpen) {
+  if (isOpen && genUIExitTimer) {
+    clearTimeout(genUIExitTimer);
+    genUIExitTimer = null;
+  }
   const changed = isGenUIState !== isOpen;
   isGenUIState = isOpen;
   if (isOpen) {
+    lastToolGenUITimestamp = Date.now();
     document.body.classList.add('has-genui-open');
     dismissIdleStream();
   } else {
@@ -750,13 +781,32 @@ function setGenUIOpen(isOpen) {
   }
 }
 
-function clearGenUI() {
-  if (genuiContainerEl) {
-    genuiContainerEl.innerHTML = '';
+function clearGenUI(options) {
+  const immediate = Boolean(options && options.immediate === true);
+  if (genUIExitTimer) {
+    clearTimeout(genUIExitTimer);
+    genUIExitTimer = null;
   }
   lastGenUICall = null;
   setGenUIOpen(false);
   AvatarController.clearImage();
+
+  if (!genuiContainerEl) return;
+  const activeSlate = genuiContainerEl.querySelector('.studio-slate');
+  if (immediate || !activeSlate) {
+    genuiContainerEl.innerHTML = '';
+    return;
+  }
+
+  // Smooth exit animation before removing DOM node (respects prefers-reduced-motion)
+  activeSlate.classList.add('is-exiting');
+  const exitMs = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230;
+  genUIExitTimer = setTimeout(() => {
+    if (genuiContainerEl && !isGenUIState) {
+      genuiContainerEl.innerHTML = '';
+    }
+    genUIExitTimer = null;
+  }, exitMs);
 }
 
 // Helper: Escape HTML strings safely
@@ -774,7 +824,7 @@ function escapeHtml(str) {
 // --------------------------------------------------------------------------
 function renderGenUIProjectsList(projects) {
   if (!projects || !Array.isArray(projects)) return;
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'projects', payload: projects };
   setGenUIOpen(true);
 
@@ -832,7 +882,7 @@ function renderGenUIProjectsList(projects) {
 // --------------------------------------------------------------------------
 function renderGenUIProjectBento(project) {
   if (!project) return;
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'project', payload: project };
   setGenUIOpen(true);
 
@@ -928,7 +978,7 @@ function renderGenUIProjectBento(project) {
 // --------------------------------------------------------------------------
 function renderGenUISkillsMatrix(quadrants) {
   if (!quadrants || !Array.isArray(quadrants)) return;
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'skills', payload: quadrants };
   setGenUIOpen(true);
 
@@ -976,7 +1026,7 @@ function renderGenUISkillsMatrix(quadrants) {
 // --------------------------------------------------------------------------
 function renderGenUIExperienceTimeline(experience) {
   if (!experience) return;
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'experience', payload: experience };
   setGenUIOpen(true);
 
@@ -1032,7 +1082,7 @@ function renderGenUIExperienceTimeline(experience) {
 // --------------------------------------------------------------------------
 function renderGenUICertifications(certs, isSingleCert = false) {
   if (!certs) return;
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'certifications', payload: certs, isSingleCert };
   setGenUIOpen(true);
 
@@ -1121,7 +1171,7 @@ function renderGenUICertifications(certs, isSingleCert = false) {
 // 6. CONTACT INQUIRY SLATE (Agentic Dispatch)
 // --------------------------------------------------------------------------
 function renderGenUIContactModal() {
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'contact', payload: null };
   setGenUIOpen(true);
 
@@ -1275,7 +1325,7 @@ function renderGenUIContactModal() {
 // --------------------------------------------------------------------------
 function renderGenUIGitHubActivity(payload) {
   if (!payload) return;
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'github_activity', payload };
   setGenUIOpen(true);
 
@@ -1416,7 +1466,7 @@ function updateTraceInspector(trace) {
 }
 
 function renderGenUIFitAnalyzer() {
-  clearGenUI();
+  clearGenUI({ immediate: true });
   lastGenUICall = { type: 'fit_analyzer' };
   setGenUIOpen(true);
 
@@ -1634,14 +1684,14 @@ function updateVoiceButtonUI(isPaused = false) {
       talkBtn.classList.add('is-active');
       talkBtn.classList.remove('is-standby');
       if (talkBtnTextEl) {
-        talkBtnTextEl.textContent = 'Live Dialogue';
+        talkBtnTextEl.textContent = 'Live · Pause';
       }
     } else {
       talkBtn.classList.remove('is-active');
       if (isStandby) {
         talkBtn.classList.add('is-standby');
         if (talkBtnTextEl) {
-          talkBtnTextEl.textContent = 'Resume Voice';
+          talkBtnTextEl.textContent = 'Resume';
         }
       } else {
         talkBtn.classList.remove('is-standby');

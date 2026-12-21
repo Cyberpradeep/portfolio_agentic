@@ -65,6 +65,9 @@ def _infer_deterministic_tool(clean_text: str) -> Optional[Dict[str, Any]]:
     if any(k in q for k in ("experience", "internship", "career", "work history", "elverve", "edunet")):
         return {"name": "show_experience", "args": {}}
 
+    if any(k in q for k in ("cgpa", "gpa", "hsc", "college", "degree", "graduation", "education", "who is pradeep", "about pradeep", "tell me about yourself")):
+        return {"name": "get_about", "args": {}}
+
     if any(k in q for k in ("featured project", "your project", "all project", "show project", "list project", "see project")):
         return {"name": "show_projects", "args": {}}
 
