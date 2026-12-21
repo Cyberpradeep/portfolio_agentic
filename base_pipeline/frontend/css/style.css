@@ -3629,10 +3629,22 @@ body.has-genui-open .editorial-column {
   display: none !important;
 }
 
-/* Mobile Micro-Header (<= 640px): PRADEEP  ·  Resume ↗   Menu */
+/* Mobile Micro-Header (<= 640px): stacked PRADEEP / SELLADURAI  ·  Resume ↗   Menu */
 @media (max-width: 640px) {
+  .brand-name {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.02;
+    font-size: 0.78rem;
+    letter-spacing: -0.02em;
+  }
+
   .brand-last-name {
-    display: none !important;
+    display: block !important;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #3a3733;
   }
 
   #fitAnalyzerNavBtn,
