@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
-from config import DATA_DIR
+from config import DATA_DIR, PUBLIC_SITE_URL
 from core.okf.store import OKFStore
 
 
@@ -56,7 +56,7 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
             "github": "https://github.com/Cyberpradeep",
             "github_username": "Cyberpradeep",
             "linkedin": "https://www.linkedin.com/in/pradeepselladurai/",
-            "portfolio_url": "https://pradeep-twin.duckdns.org",
+            "portfolio_url": PUBLIC_SITE_URL,
             "education": {
                 "degree": "B.E. Computer Science and Engineering (Cyber Security)",
                 "institution": "Muthayammal Engineering College (Autonomous), Rasipuram, Tamil Nadu",

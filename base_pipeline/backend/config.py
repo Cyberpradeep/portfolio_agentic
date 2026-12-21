@@ -54,3 +54,6 @@ OKF_ADMIN_TOKEN = os.getenv("OKF_ADMIN_TOKEN", "")
 OKF_READ_TOKEN = os.getenv("OKF_READ_TOKEN", "")
 NOW_MD_URL = os.getenv("NOW_MD_URL", "")
 OKF_SYNC_INTERVAL_SECONDS = int(os.getenv("OKF_SYNC_INTERVAL_SECONDS", "1800"))
+
+# SEO / GEO / AEO Public Canonical Base URL
+PUBLIC_SITE_URL = os.getenv("PUBLIC_SITE_URL", "https://pradeepselladurai.me").rstrip("/")

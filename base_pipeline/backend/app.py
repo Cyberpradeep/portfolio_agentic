@@ -45,6 +45,7 @@ from core.okf.api import okf_router
 from core.okf.fit_analyzer import analyze_role_fit
 from core.okf.mcp_server import mcp_router
 from core.okf.seed import seed_okf_graph
+from core.okf.seo import seo_router
 from core.okf.store import okf_store
 from core.okf.sync import run_periodic_okf_sync
 from core.rate_limiter import VoiceConcurrencyGuard, get_client_ip, rate_limiter
@@ -81,6 +82,7 @@ app = FastAPI(title="Pradeep Selladurai AI Digital Twin", lifespan=lifespan)
 
 app.include_router(okf_router)
 app.include_router(mcp_router)
+app.include_router(seo_router)
 
 app.add_middleware(
     CORSMiddleware,

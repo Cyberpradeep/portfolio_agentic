@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Pradeep Selladurai — AI Engineer & Voice AI Specialist</title>
-  <meta name="description" content="Personal AI Engineering Portfolio and Interactive Digital Twin of Pradeep Selladurai, featuring real-time Voice AI and 3D visualizer." />
+  <title>Pradeep Selladurai — AI &amp; Agentic Systems Engineer</title>
+  <meta name="description" content="Interactive 3D &amp; real-time Voice AI portfolio of Pradeep Selladurai. Deterministic multi-agent systems, Gemini Live, Pipecat, LiveKit, MCP, and verified open-source work." />
   <meta name="author" content="Pradeep Selladurai" />
-  <meta name="keywords" content="Pradeep Selladurai, AI Engineer, Voice AI, Gemini Live, Pipecat, WebSockets, Three.js, Agentic AI, Full-Stack AI" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#cac5bc" />
+  <link rel="canonical" href="https://pradeepselladurai.me/" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Profile Summary" />
+  <link rel="alternate" type="text/plain" href="/llms-full.txt" title="Full GEO Technical Dossier" />
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3" />
@@ -15,16 +19,53 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/static/favicon.png?v=3" />
   <link rel="alternate icon" href="/static/favicon.ico?v=3" />
 
-  <!-- Open Graph / Facebook / LinkedIn -->
+  <!-- Open Graph / LinkedIn / WhatsApp -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Pradeep Selladurai — AI Engineer & Voice AI Specialist" />
-  <meta property="og:description" content="Interactive AI Engineering Portfolio & Real-Time Digital Twin of Pradeep Selladurai. Sub-second voice AI conversational agent and 3D experience." />
-  <meta property="og:site_name" content="Pradeep Selladurai Portfolio" />
+  <meta property="og:url" content="https://pradeepselladurai.me/" />
+  <meta property="og:title" content="Pradeep Selladurai — AI &amp; Agentic Systems Engineer" />
+  <meta property="og:description" content="Talk to Pradeep's real-time Voice AI Digital Twin. Explore deterministic multi-agent systems, Voice AI pipelines, open-source PRs, and verified credentials." />
+  <meta property="og:image" content="https://pradeepselladurai.me/static/og-image.png" />
+  <meta property="og:image:alt" content="Pradeep Selladurai interactive 3D Voice AI portfolio stage" />
+  <meta property="og:site_name" content="Pradeep Selladurai" />
 
-  <!-- Twitter Card -->
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Pradeep Selladurai — AI Engineer & Voice AI Specialist" />
-  <meta name="twitter:description" content="Interactive AI Engineering Portfolio & Real-Time Digital Twin of Pradeep Selladurai with live Voice AI." />
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Pradeep Selladurai — AI &amp; Agentic Systems Engineer" />
+  <meta name="twitter:description" content="Interactive 3D &amp; real-time Voice AI portfolio backed by an SQLite+FTS5 knowledge graph and remote MCP server." />
+  <meta name="twitter:image" content="https://pradeepselladurai.me/static/og-image.png" />
+
+  <!-- Structured Data (Entity Graph for Google & AI Search Engines) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://pradeepselladurai.me/#person",
+        "name": "Pradeep Selladurai",
+        "alternateName": ["Cyberpradeep", "Pradeep S"],
+        "url": "https://pradeepselladurai.me/",
+        "image": "https://pradeepselladurai.me/static/og-image.png",
+        "jobTitle": "AI & Agentic Systems Engineer",
+        "worksFor": { "@type": "Organization", "name": "Elverve Technologies" },
+        "alumniOf": { "@type": "CollegeOrUniversity", "name": "Muthayammal Engineering College (Autonomous)" },
+        "knowsAbout": ["Agentic AI", "Voice AI", "Gemini Live", "Pipecat", "LiveKit", "LangGraph", "MCP", "FastAPI", "Context Engineering", "LLM Evaluation"],
+        "sameAs": [
+          "https://github.com/Cyberpradeep",
+          "https://www.linkedin.com/in/pradeepselladurai/",
+          "https://pradeepselladurai.me/profile"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://pradeepselladurai.me/#website",
+        "url": "https://pradeepselladurai.me/",
+        "name": "Pradeep Selladurai — AI & Agentic Systems Engineer",
+        "publisher": { "@id": "https://pradeepselladurai.me/#person" }
+      }
+    ]
+  }
+  </script>
   
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -44,8 +85,8 @@
     <div class="intro-stage">
       <!-- Animated Typography Block -->
       <div class="intro-text-block">
-        <h1 class="intro-greeting" id="introGreeting">Vanakkam,</h1>
-        <h2 class="intro-name" id="introName">Pradeep Selladurai</h2>
+        <p class="intro-greeting" id="introGreeting">Vanakkam,</p>
+        <p class="intro-name" id="introName">Pradeep Selladurai</p>
         <div class="intro-actions-row">
           <button id="startExperienceBtn" class="intro-action-btn" type="button" aria-label="Talk with me" disabled>
             <svg class="mic-icon" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
@@ -239,6 +280,14 @@
   <script src="/static/js/gemini-client.js?v=62"></script>
   <script type="module" src="/static/js/avatar.js?v=103"></script>
   <script type="module" src="/static/js/main.js?v=103"></script>
+
+  <noscript>
+    <div style="max-width:720px;margin:40px auto;padding:24px;font-family:sans-serif;line-height:1.6;">
+      <h1>Pradeep Selladurai — AI &amp; Agentic Systems Engineer</h1>
+      <p>Final-year B.E. CSE (Cyber Security) student at Muthayammal Engineering College (CGPA 8.4, Class of 2027) and Junior Software Engineer Intern at Elverve Technologies specializing in deterministic multi-agent orchestration and real-time Voice AI.</p>
+      <p><a href="/profile">Read full crawlable profile, projects, PRs &amp; FAQs</a> · <a href="/llms.txt">llms.txt</a> · <a href="https://github.com/Cyberpradeep">GitHub</a> · <a href="https://www.linkedin.com/in/pradeepselladurai/">LinkedIn</a></p>
+    </div>
+  </noscript>
 
 </body>
 </html>

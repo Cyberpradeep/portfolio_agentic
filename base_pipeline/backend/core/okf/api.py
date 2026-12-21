@@ -108,7 +108,10 @@ async def get_llms_txt():
     lines.append("")
 
     lines.extend([
-        "## Machine Endpoints",
+        "## Machine & Search Endpoints",
+        "- Static HTML Profile & Schema: /profile",
+        "- Full GEO Dossier: /llms-full.txt",
+        "- Sitemap: /sitemap.xml",
         "- Public Graph JSON: /api/okf/public",
         "- Public Knowledge Query: POST /api/okf/query",
         "- OpenAPI Spec (ChatGPT Actions): /api/okf/openapi.json",
