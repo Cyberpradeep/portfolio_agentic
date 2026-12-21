@@ -15,11 +15,18 @@ const sendBtn = document.getElementById('sendBtn');
 const talkBtn = document.getElementById('talkBtn');
 const talkBtnTextEl = document.getElementById('talkBtnText');
 const stopVoiceBtn = document.getElementById('stopVoiceBtn');
+const voiceStatusLabelEl = document.getElementById('voiceStatusLabel');
+const voiceStatusDotEl = document.getElementById('voiceStatusDot');
 const editorialColumnEl = document.getElementById('editorialColumn');
 const mobileTranscriptToggleBtn = document.getElementById('mobileTranscriptToggle');
+const mobileNavMenuEl = document.getElementById('mobileNavMenu');
+const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+const mobileFitBtn = document.getElementById('mobileFitBtn');
+const mobileContactBtn = document.getElementById('mobileContactBtn');
 const unifiedDockEl = document.getElementById('unifiedDock');
 const switchToTextBtn = document.getElementById('switchToTextBtn');
-const switchToVoiceBtn = document.getElementById('switchToVoiceBtn');
+const idleSwitchToTextBtn = document.getElementById('idleSwitchToTextBtn');
+const idleTalkBtn = document.getElementById('idleTalkBtn');
 const contactModalBtn = document.getElementById('contactModalBtn');
 const fitAnalyzerNavBtn = document.getElementById('fitAnalyzerNavBtn');
 const traceToggleBtn = document.getElementById('traceToggleBtn');
@@ -31,6 +38,7 @@ const traceBodyEl = document.getElementById('traceBody');
 const mediaHandler = new MediaHandler();
 let isVoiceActive = false;
 let currentStreamingChunk = '';
+let preferredIdleMode = 'text';
 
 
 
@@ -61,26 +69,73 @@ function handleSessionPaused() {
   AvatarController.setSpeaking(false);
   updateVoiceButtonUI(true);
   setDockMode('voice');
-  if (activeStatementEl && !activeStatementEl.textContent.includes('Resume')) {
+  if (activeStatementEl && !activeStatementEl.textContent.includes('Voice paused')) {
     pushToHistory(activeStatementEl.textContent);
-    activeStatementEl.textContent = 'Voice dialogue is paused. Click "Resume Voice" or choose a prompt to continue.';
+    activeStatementEl.textContent = 'Voice paused. Tap play to resume or switch to typing.';
     activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
+  }
+}
+
+function setVoiceStatus(label, isLive = true) {
+  if (voiceStatusLabelEl) {
+    voiceStatusLabelEl.textContent = label;
+  }
+  if (voiceStatusDotEl) {
+    voiceStatusDotEl.classList.toggle('is-paused', !isLive);
+  }
+}
+
+function revealMobileTranscriptToggle() {
+  if (mobileTranscriptToggleBtn) {
+    mobileTranscriptToggleBtn.classList.remove('is-hidden');
   }
 }
 
 function syncSendBtnState() {
   if (!sendBtn || !textInputEl) return;
   const hasText = textInputEl.value.trim().length > 0;
-  sendBtn.disabled = !hasText;
-  sendBtn.classList.toggle('is-disabled', !hasText);
+  sendBtn.disabled = false;
+  sendBtn.dataset.mode = hasText ? 'send' : 'voice';
   sendBtn.classList.toggle('is-ready', hasText);
+  sendBtn.classList.remove('is-disabled');
+  const label = hasText ? 'Send query' : 'Start voice conversation';
+  sendBtn.title = label;
+  sendBtn.setAttribute('aria-label', label);
+}
+
+async function startVoiceSession() {
+  soundFX.playRelayClick();
+  mediaHandler.initializeAudio();
+  isVoiceActive = true;
+  AvatarController.setVoiceActive(true);
+  updateVoiceButtonUI(false);
+  setDockMode('voice');
+  setVoiceStatus('Connecting…', true);
+  if (!geminiClient.isConnected()) {
+    geminiClient.connect();
+  }
+  AvatarController.setAvatarState('listening');
+  try {
+    await mediaHandler.startAudio((pcm16Data) => {
+      if (geminiClient.isConnected()) {
+        geminiClient.sendAudio(pcm16Data);
+      }
+    });
+  } catch (err) {
+    handleMicStartFailure(err);
+  }
 }
 
 function setMobileTranscriptExpanded(expanded) {
   if (!editorialColumnEl || !mobileTranscriptToggleBtn) return;
   editorialColumnEl.classList.toggle('is-mobile-expanded', expanded);
   mobileTranscriptToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-  mobileTranscriptToggleBtn.textContent = expanded ? 'Hide text' : 'View text';
+  const labelEl = mobileTranscriptToggleBtn.querySelector('.mtt-label');
+  if (labelEl) {
+    labelEl.textContent = expanded ? 'Hide' : 'Show reply';
+  } else {
+    mobileTranscriptToggleBtn.textContent = expanded ? 'Hide' : 'Show reply';
+  }
 }
 
 function endVoiceSession() {
@@ -94,14 +149,19 @@ function endVoiceSession() {
   AvatarController.setAvatarState('idle');
   AvatarController.setSpeaking(false);
   updateVoiceButtonUI(false);
+  const nextIdle = preferredIdleMode === 'voice' ? 'voice-idle' : 'text';
+  setDockMode(nextIdle);
   clearGenUI();
   if (activeStatementEl) {
-    activeStatementEl.textContent = 'Voice session ended. Click "Talk with Twin" to start a new conversation.';
+    activeStatementEl.textContent = nextIdle === 'voice-idle'
+      ? 'Voice session ended. Tap Talk to start again or switch to typing.'
+      : 'Voice session ended. Type below or tap the waveform to start again.';
     activeStatementEl.classList.remove('is-medium-text', 'is-long-text');
   }
 }
 
 function pauseVoiceForTextMode() {
+  preferredIdleMode = 'text';
   if (isVoiceActive || (geminiClient && geminiClient.isConnectingOrConnected())) {
     isVoiceActive = false;
     AvatarController.setVoiceActive(false);
@@ -120,6 +180,7 @@ function handleMicStartFailure(err, { isAutoGreet = false } = {}) {
   mediaHandler.stopAudio();
   mediaHandler.stopAudioPlayback();
   isVoiceActive = false;
+  preferredIdleMode = 'text';
   if (isAutoGreet) {
     hasEverEngaged = false;
   }
@@ -145,16 +206,17 @@ function handleMicStartFailure(err, { isAutoGreet = false } = {}) {
   }
 }
 
-function setDockMode(mode) {
+function setDockMode(mode, { focusInput = false } = {}) {
   if (!unifiedDockEl) return;
+  unifiedDockEl.classList.remove('is-voice-mode', 'is-text-mode', 'is-voice-idle');
   if (mode === 'text') {
-    unifiedDockEl.classList.remove('is-voice-mode');
     unifiedDockEl.classList.add('is-text-mode');
-    if (textInputEl) {
+    if (focusInput && textInputEl) {
       setTimeout(() => textInputEl.focus(), 120);
     }
+  } else if (mode === 'voice-idle') {
+    unifiedDockEl.classList.add('is-voice-idle');
   } else {
-    unifiedDockEl.classList.remove('is-text-mode');
     unifiedDockEl.classList.add('is-voice-mode');
   }
 }
@@ -361,6 +423,7 @@ function handleNewUserTurn(userQuery, preserveGenUI = false) {
   if (activeStatementEl && activeStatementEl.textContent) {
     pushToHistory(activeStatementEl.textContent);
   }
+  revealMobileTranscriptToggle();
   setUserQueryBadge(userQuery);
   currentStreamingChunk = '';
   if (activeStatementEl) {
@@ -444,6 +507,7 @@ function handleAssistantStreamChunk(aiText, isFinal = false) {
 
   if (currentStreamingChunk) {
     notifyGreetingStarted();
+    revealMobileTranscriptToggle();
     renderSafeMarkdown(activeStatementEl, currentStreamingChunk);
 
     // Dynamic Font Scaling based on text volume
@@ -643,13 +707,17 @@ function handleServerPayload(payload) {
       if (state === 'listening') {
         dismissStaleGenUIForNewVoiceTurn();
         AvatarController.setAvatarState('listening');
+        if (isVoiceActive) setVoiceStatus('Listening…', true);
       } else if (state === 'thinking') {
         AvatarController.setAvatarState('thinking');
+        if (isVoiceActive) setVoiceStatus('Thinking…', true);
       } else if (state === 'speaking') {
         AvatarController.setAvatarState('speaking');
+        if (isVoiceActive) setVoiceStatus('Speaking…', true);
       } else if (state === 'connected' || state === 'idle' || state === 'ready') {
         if (isVoiceActive) {
           AvatarController.setAvatarState('listening');
+          setVoiceStatus('Listening…', true);
         } else {
           AvatarController.setAvatarState('idle');
         }
@@ -1680,40 +1748,24 @@ function updateVoiceButtonUI(isPaused = false) {
   const isStandby = !isVoiceActive && (isPaused || hasEverEngaged);
 
   if (talkBtn) {
-    if (isVoiceActive) {
-      talkBtn.classList.add('is-active');
-      talkBtn.classList.remove('is-standby');
-      if (talkBtnTextEl) {
-        talkBtnTextEl.textContent = 'Live · Pause';
-      }
-    } else {
-      talkBtn.classList.remove('is-active');
-      if (isStandby) {
-        talkBtn.classList.add('is-standby');
-        if (talkBtnTextEl) {
-          talkBtnTextEl.textContent = 'Resume';
-        }
-      } else {
-        talkBtn.classList.remove('is-standby');
-        if (talkBtnTextEl) {
-          talkBtnTextEl.textContent = 'Talk with Twin';
-        }
-      }
+    talkBtn.classList.toggle('is-active', isVoiceActive);
+    talkBtn.classList.toggle('is-standby', isStandby);
+    const label = isVoiceActive ? 'Pause voice' : 'Resume voice';
+    talkBtn.title = label;
+    talkBtn.setAttribute('aria-label', label);
+    if (talkBtnTextEl) {
+      talkBtnTextEl.textContent = label;
     }
+  }
+
+  if (isVoiceActive) {
+    setVoiceStatus('Listening…', true);
+  } else if (isStandby) {
+    setVoiceStatus('Paused', false);
   }
 
   if (stopVoiceBtn) {
     stopVoiceBtn.classList.toggle('is-hidden', !(isVoiceActive || isStandby));
-  }
-
-  if (switchToVoiceBtn) {
-    switchToVoiceBtn.classList.toggle('is-active', isVoiceActive);
-    switchToVoiceBtn.classList.toggle('is-standby', isStandby);
-    const label = isVoiceActive
-      ? 'Live Voice active — switch to voice controls'
-      : (isStandby ? 'Resume Voice Dialogue' : 'Switch to Voice Dialogue');
-    switchToVoiceBtn.title = label;
-    switchToVoiceBtn.setAttribute('aria-label', label);
   }
 }
 
@@ -1723,6 +1775,7 @@ function updateVoiceButtonUI(isPaused = false) {
 function setupEventListeners() {
   // --- Silent Browse Entry ---
   window.addEventListener('session:explore_silent', () => {
+    preferredIdleMode = 'text';
     isVoiceActive = false;
     AvatarController.setVoiceActive(false);
     AvatarController.setAvatarState('idle');
@@ -1740,11 +1793,13 @@ function setupEventListeners() {
     console.log('[AUTOGREET] Connecting to Gemini Live session for auto-greeting...');
     mediaHandler.initializeAudio();
 
-    // Voice-first: activate voice session and set button to ON immediately
+    // Voice-first: activate voice session and remember voice as preferred idle mode
+    preferredIdleMode = 'voice';
     isVoiceActive = true;
     AvatarController.setVoiceActive(true);
     updateVoiceButtonUI();
     setDockMode('voice');
+    setVoiceStatus('Connecting…', true);
 
     if (!geminiClient.isConnected()) {
       geminiClient.connect();
@@ -1772,63 +1827,34 @@ function setupEventListeners() {
     switchToTextBtn.addEventListener('click', () => {
       soundFX.playRelayClick();
       pauseVoiceForTextMode();
+      if (textInputEl) {
+        setTimeout(() => textInputEl.focus(), 120);
+      }
     });
   }
 
-  if (switchToVoiceBtn) {
-    switchToVoiceBtn.addEventListener('click', async () => {
+  if (idleSwitchToTextBtn) {
+    idleSwitchToTextBtn.addEventListener('click', () => {
       soundFX.playRelayClick();
-      setDockMode('voice');
-      // Resume voice dialogue cleanly
-      if (!isVoiceActive) {
-        dismissPromptSparks();
-        isVoiceActive = true;
-        AvatarController.setVoiceActive(true);
-        updateVoiceButtonUI();
-        if (!geminiClient.isConnected()) {
-          geminiClient.connect();
-        }
-        AvatarController.setAvatarState('listening');
-        try {
-          await mediaHandler.startAudio((pcm16Data) => {
-            if (geminiClient.isConnected()) {
-              geminiClient.sendAudio(pcm16Data);
-            }
-          });
-        } catch (err) {
-          handleMicStartFailure(err);
-        }
-      }
+      preferredIdleMode = 'text';
+      setDockMode('text', { focusInput: true });
+    });
+  }
+
+  if (idleTalkBtn) {
+    idleTalkBtn.addEventListener('click', () => {
+      preferredIdleMode = 'voice';
+      startVoiceSession();
     });
   }
 
   // --- Voice-to-Voice Toggle ---
   if (talkBtn) {
     talkBtn.addEventListener('click', async () => {
-      soundFX.playRelayClick();
-      mediaHandler.initializeAudio(); // Unlock audio on user interaction
-      setDockMode('voice');
       if (!isVoiceActive) {
-        // Engaging voice session
-        dismissPromptSparks();
-        isVoiceActive = true;
-        AvatarController.setVoiceActive(true);
-        updateVoiceButtonUI();
-        if (!geminiClient.isConnected()) {
-          geminiClient.connect();
-        }
-        AvatarController.setAvatarState('listening');
-        try {
-          await mediaHandler.startAudio((pcm16Data) => {
-            if (geminiClient.isConnected()) {
-              geminiClient.sendAudio(pcm16Data);
-            }
-          });
-        } catch (err) {
-          handleMicStartFailure(err);
-        }
+        await startVoiceSession();
       } else {
-        // Pause active voice session cleanly (keeps Resume available; Stop button ends completely)
+        soundFX.playRelayClick();
         isVoiceActive = false;
         AvatarController.setVoiceActive(false);
         mediaHandler.stopAudio();
@@ -1863,9 +1889,12 @@ function setupEventListeners() {
     syncSendBtnState();
 
     sendBtn.addEventListener('click', () => {
-      soundFX.playSubtleTap();
       const query = textInputEl.value.trim();
-      if (!query) return;
+      if (!query) {
+        startVoiceSession();
+        return;
+      }
+      soundFX.playSubtleTap();
       sendUserQuery(query);
       textInputEl.value = '';
       syncSendBtnState();
@@ -1904,6 +1933,32 @@ function setupEventListeners() {
   }
 
   // (SFX operates automatically via procedural Web Audio synthesizer)
+
+  // --- Mobile Menu Popover Actions ---
+  const closeMobileMenu = () => {
+    if (mobileNavMenuEl && typeof mobileNavMenuEl.hidePopover === 'function') {
+      try { mobileNavMenuEl.hidePopover(); } catch (_) {}
+    } else if (mobileNavMenuEl) {
+      mobileNavMenuEl.classList.remove(':popover-open');
+    }
+  };
+  if (mobileMenuBtn && mobileNavMenuEl && !Object.hasOwn(HTMLElement.prototype, 'popover')) {
+    mobileMenuBtn.addEventListener('click', () => mobileNavMenuEl.classList.toggle(':popover-open'));
+  }
+  if (mobileFitBtn) {
+    mobileFitBtn.addEventListener('click', () => {
+      soundFX.playSubtleTap();
+      closeMobileMenu();
+      renderGenUIFitAnalyzer();
+    });
+  }
+  if (mobileContactBtn) {
+    mobileContactBtn.addEventListener('click', () => {
+      soundFX.playSubtleTap();
+      closeMobileMenu();
+      renderGenUIContactModal();
+    });
+  }
 
   // --- JD Fit Analyzer Nav Button ---
   if (fitAnalyzerNavBtn) {

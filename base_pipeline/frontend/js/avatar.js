@@ -37,6 +37,16 @@ const CAMERA_PRESETS = {
 
 let currentActivePreset = CAMERA_PRESETS.BUST;
 
+function getResponsiveFov(aspect) {
+  if (aspect < 0.85) {
+    // Preserve comfortable horizontal framing on portrait phones without fisheye distortion
+    const targetHFov = THREE.MathUtils.degToRad(48);
+    const vFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(targetHFov / 2) / Math.max(aspect, 0.38)));
+    return Math.min(58, Math.max(40, vFov));
+  }
+  return 40;
+}
+
 function getResponsiveCameraPreset(preset) {
   const p = CAMERA_PRESETS.BUST;
   const width = window.innerWidth;
@@ -44,15 +54,15 @@ function getResponsiveCameraPreset(preset) {
   const aspect = width / height;
 
   if (aspect < 0.55) {
-    // Ultra-tall mobile portrait: fixed exact framing
+    // Tall mobile portrait: pull back so TV head + shoulders sit comfortably with breathing room
     return {
-      pos: new THREE.Vector3(0, 1.90, 4.20),
-      lookAt: new THREE.Vector3(0, 1.70, 0)
+      pos: new THREE.Vector3(0, 1.92, 5.10),
+      lookAt: new THREE.Vector3(0, 1.72, 0)
     };
   } else if (aspect < 0.85) {
-    // Standard mobile & phablet portrait: fixed exact framing
+    // Standard mobile & phablet portrait
     return {
-      pos: new THREE.Vector3(0, 1.90, 4.00),
+      pos: new THREE.Vector3(0, 1.90, 4.70),
       lookAt: new THREE.Vector3(0, 1.70, 0)
     };
   } else if (aspect < 1.05) {
@@ -112,7 +122,8 @@ function initScene(canvasId) {
   // 2. Camera with responsive distance calibration
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
-  camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 500);
+  const aspect = width / height;
+  camera = new THREE.PerspectiveCamera(getResponsiveFov(aspect), aspect, 0.1, 500);
   applyResponsiveViewOffset();
 
   const initial = getResponsiveCameraPreset(CAMERA_PRESETS.BUST);
@@ -586,7 +597,9 @@ function onWindowResize() {
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
 
-  camera.aspect = width / height;
+  const aspect = width / height;
+  camera.aspect = aspect;
+  camera.fov = getResponsiveFov(aspect);
   applyResponsiveViewOffset();
   camera.updateProjectionMatrix();
 

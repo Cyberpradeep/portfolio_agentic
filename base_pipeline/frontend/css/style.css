@@ -857,8 +857,8 @@ html, body {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--accent-cyan);
-  box-shadow: 0 0 6px rgba(14, 165, 233, 0.5);
+  background: #5c5852;
+  box-shadow: none;
 }
 
 .user-query-tag {
@@ -1753,9 +1753,9 @@ body.has-genui-open .editorial-column {
 }
 
 .unified-dock-bar.is-text-mode:focus-within {
-  border-color: #7cc3a4;
-  box-shadow: 0 10px 28px rgba(0, 158, 96, 0.14),
-              0 3px 10px rgba(0, 0, 0, 0.06);
+  border-color: rgba(24, 24, 24, 0.28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.10),
+              0 3px 10px rgba(0, 0, 0, 0.05);
 }
 
 /* Mode Containers */
@@ -3109,22 +3109,41 @@ body.has-genui-open .editorial-column {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    align-self: flex-start;
-    margin-bottom: 6px;
-    padding: 5px 12px;
+    gap: 5px;
+    align-self: center;
+    margin: 0 auto 8px auto;
+    padding: 5px 12px 5px 10px;
     border-radius: var(--radius-full);
-    border: 1px solid rgba(0, 0, 0, 0.14);
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    color: var(--text-primary);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    border: 1px solid rgba(24, 24, 24, 0.10);
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08),
+                0 1px 3px rgba(0, 0, 0, 0.04);
+    color: #2c2a27;
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    line-height: 1.2;
     cursor: pointer;
     pointer-events: auto;
+    transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.18s ease;
+  }
+
+  .mobile-transcript-toggle:active {
+    transform: scale(0.96);
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .mobile-transcript-toggle .mtt-chevron {
+    color: #5c5852;
+    transition: transform 0.22s var(--ease-out-expo);
+  }
+
+  .mobile-transcript-toggle[aria-expanded="true"] .mtt-chevron {
+    transform: rotate(180deg);
   }
 
   body.has-genui-open .mobile-transcript-toggle {
@@ -3144,6 +3163,48 @@ body.has-genui-open .editorial-column {
   .editorial-column.is-mobile-expanded {
     display: flex !important;
     order: 1;
+    width: 100%;
+    padding: 14px 16px !important;
+    margin-bottom: 8px !important;
+    border-radius: 14px !important;
+    background: rgba(232, 228, 220, 0.94) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border: 1px solid rgba(24, 24, 24, 0.12) !important;
+    box-shadow: none !important;
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+
+  .editorial-column.is-mobile-expanded .user-query-container {
+    padding: 0 0 9px 0 !important;
+    margin: 0 0 10px 0 !important;
+    border-left: none !important;
+    border-bottom: 1px solid rgba(24, 24, 24, 0.10) !important;
+    gap: 0;
+  }
+
+  .editorial-column.is-mobile-expanded .user-query-eyebrow,
+  .editorial-column.is-mobile-expanded .user-query-quote {
+    display: none !important;
+  }
+
+  .editorial-column.is-mobile-expanded .user-query-text {
+    font-family: var(--font-sans) !important;
+    font-size: 0.78rem !important;
+    font-weight: 500 !important;
+    font-style: normal !important;
+    line-height: 1.35 !important;
+    color: #5c5852 !important;
+  }
+
+  .editorial-column.is-mobile-expanded .active-statement {
+    font-family: var(--font-sans) !important;
+    font-size: 0.90rem !important;
+    font-weight: 400 !important;
+    line-height: 1.5 !important;
+    letter-spacing: -0.005em !important;
+    color: #181818 !important;
   }
 
   body.has-genui-open .editorial-column.is-mobile-expanded {
@@ -3292,5 +3353,390 @@ body.has-genui-open .editorial-column {
     border-radius: 14px !important;
     padding: 14px 16px !important;
     box-shadow: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   UNIVERSAL JAKOB'S-LAW DOCK, VOICE CALL BAR & MOBILE MICRO-HEADER (v96)
+   ========================================================================== */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Desktop hides mobile-only menu controls */
+.mobile-menu-btn,
+.mobile-nav-popover {
+  display: none;
+}
+
+/* Compact unified capsule: wide for typing, snug hug-content pill for voice call */
+.unified-dock-bar {
+  width: min(calc(100vw - 24px), 420px) !important;
+  max-width: 420px !important;
+  padding: 5px 6px 5px 16px !important;
+  transition: width 0.22s var(--ease-out-expo),
+              box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.25s ease,
+              border-color 0.25s ease;
+}
+
+.unified-dock-bar.is-voice-mode {
+  width: fit-content !important;
+  min-width: 236px !important;
+  max-width: min(calc(100vw - 24px), 300px) !important;
+  padding: 4px 5px !important;
+}
+
+.unified-dock-bar.is-voice-idle {
+  width: fit-content !important;
+  min-width: 0 !important;
+  padding: 4px 5px !important;
+}
+
+.dock-mode-voice-idle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  animation: dockFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.unified-dock-bar.is-voice-idle .dock-mode-voice,
+.unified-dock-bar.is-voice-idle .dock-mode-text,
+.unified-dock-bar.is-voice-mode .dock-mode-voice-idle,
+.unified-dock-bar.is-text-mode .dock-mode-voice-idle {
+  display: none !important;
+}
+
+.unified-dock-bar.is-voice-idle .dock-mode-voice-idle {
+  display: flex;
+}
+
+.dock-idle-talk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 11px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: #181818;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s var(--ease-out-expo), background-color 0.18s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-idle-talk-btn:hover {
+    background: #2b2926;
+    transform: scale(1.03);
+  }
+}
+
+.dock-idle-talk-btn:active {
+  transform: scale(0.95);
+}
+
+.dock-idle-talk-btn:focus-visible {
+  outline: 2px solid #181818;
+  outline-offset: 2px;
+}
+
+.dock-mode-text {
+  width: 100%;
+  padding: 0 !important;
+}
+
+.dock-input-shell {
+  width: 100%;
+}
+
+.dock-input-shell input {
+  width: 100% !important;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Morphing right-side action button: Waveform (Voice) ⇄ Up-Arrow (Send) */
+.dock-morph-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  background: #181818 !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-out-expo), background-color 0.2s ease;
+}
+
+.dock-morph-btn:hover {
+  background: #2b2926 !important;
+  transform: scale(1.04);
+}
+
+.dock-morph-btn:active {
+  transform: scale(0.95);
+}
+
+.dock-morph-btn[data-mode="voice"] .icon-send {
+  display: none;
+}
+
+.dock-morph-btn[data-mode="send"] .icon-waveform {
+  display: none;
+}
+
+/* Active Voice Call Bar: [⌨]  • Listening…  [❚❚/▶] [×] */
+.dock-mode-voice {
+  width: auto !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dock-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+.dock-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.dock-icon-btn:focus-visible {
+  outline: 2px solid #181818;
+  outline-offset: 2px;
+}
+
+.dock-kbd-btn {
+  background: transparent;
+  color: #4a4742;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-kbd-btn:hover {
+    background: rgba(24, 24, 24, 0.07);
+    color: #181818;
+  }
+}
+
+.dock-voice-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-right: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #181818;
+  white-space: nowrap;
+  margin-right: auto;
+  margin-left: 0;
+}
+
+.voice-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex-shrink: 0;
+  animation: statusPulseDot 1.6s ease-in-out infinite;
+}
+
+.voice-status-dot.is-paused {
+  background: #8a867e;
+  animation: none;
+}
+
+@keyframes statusPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.82); }
+}
+
+.dock-voice-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dock-pause-btn {
+  background: rgba(24, 24, 24, 0.07);
+  color: #181818;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-pause-btn:hover {
+    background: rgba(24, 24, 24, 0.14);
+  }
+}
+
+.dock-pause-btn.is-active .icon-resume {
+  display: none;
+}
+
+.dock-pause-btn:not(.is-active) .icon-pause {
+  display: none;
+}
+
+.dock-pause-btn:not(.is-active) {
+  background: #181818;
+  color: #ffffff;
+}
+
+.dock-end-btn {
+  background: rgba(220, 38, 38, 0.10);
+  color: #b91c1c;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dock-end-btn:hover {
+    background: #dc2626;
+    color: #ffffff;
+  }
+}
+
+.mobile-transcript-toggle.is-hidden {
+  display: none !important;
+}
+
+/* Mobile Micro-Header (<= 640px): PRADEEP  ·  Resume ↗   Menu */
+@media (max-width: 640px) {
+  .brand-last-name {
+    display: none !important;
+  }
+
+  #fitAnalyzerNavBtn,
+  #traceToggleBtn,
+  #contactModalBtn {
+    display: none !important;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    min-height: 34px;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(24, 24, 24, 0.14);
+    background: rgba(255, 255, 255, 0.80);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #181818;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mobile-nav-popover {
+    position: fixed;
+    inset: 58px 12px auto auto;
+    width: 210px;
+    margin: 0;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(24, 24, 24, 0.12);
+    background: rgba(251, 250, 247, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 18px 44px rgba(17, 17, 17, 0.14);
+  }
+
+  .mobile-nav-popover:is(:popover-open, .\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mobile-nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: #181818;
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .mobile-nav-item:active {
+    background: rgba(24, 24, 24, 0.08);
+  }
+
+  .nav-link-resume {
+    background: transparent !important;
+    border: none !important;
+    padding: 6px 8px !important;
+    font-size: 0.80rem !important;
+  }
+
+  .unified-dock-bar {
+    width: calc(100vw - 24px) !important;
+    max-width: 396px !important;
+  }
+
+  .unified-dock-bar.is-voice-mode {
+    width: fit-content !important;
+    min-width: 224px !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  .unified-dock-bar.is-voice-idle {
+    width: fit-content !important;
+    min-width: 0 !important;
+  }
+
+  .dock-morph-btn {
+    width: 38px !important;
+    height: 38px !important;
+  }
+
+  .dock-icon-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .bottom-dock {
+    display: flex !important;
+    justify-content: center !important;
   }
 }
