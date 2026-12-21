@@ -1,66 +1,145 @@
-# Pradeep Selladurai — 3D Conversational Portfolio (`v1`)
+# Pradeep Selladurai — Portfolio Agentic
 
-> **A portfolio you don't scroll — you talk to it.**  
-> Real-time Gemini Live voice dialogue, sub-second Groq text queries, deterministic tool orchestration, and a 3D Three.js character whose TV screen reacts to the conversation.
+Live site: [pradeepselladurai.me](https://pradeepselladurai.me) · Static crawlable view: [/profile](https://pradeepselladurai.me/profile) · LLM summary: [/llms.txt](https://pradeepselladurai.me/llms.txt)
+
+An interactive 3D and voice portfolio backed by an SQLite knowledge graph and a remote MCP server. Visitors can talk to it over real-time audio, type fast text queries, inspect live UI panels, or point another AI agent at `/mcp` and `/llms.txt`.
 
 ---
 
-## Core Thesis
+## Screenshots
 
-Most AI portfolios are static wrappers or unconstrained chatbots. This system separates **conversation** from **control**:
+### Desktop
+
+| Entry Screen | 3D Stage & Composer | Featured Systems Slate |
+| :---: | :---: | :---: |
+| ![Intro entry screen](./docs/images/01_landing_entry.png) | ![Desktop 3D stage with compact composer](./docs/images/02_3d_stage_overview.png) | ![Frameless GenUI featured projects slate](./docs/images/03_genui_featured_projects.png) |
+| Voice-first entry with silent browse option | Three.js TV-head character and morphing `ılı` ⇄ `↑` input | Left-stage project list with zero overlap on the avatar |
+
+![Compact active voice call pill](./docs/images/04_desktop_voice_pill.png)
+*Active voice call bar (`236 × 43px` on desktop) — keyboard switch, live status dot, pause/resume, and end button.*
+
+### Mobile (`390×844`)
+
+| Idle Mobile Stage | Expanded Reply Card |
+| :---: | :---: |
+| <img src="./docs/images/05_mobile_stage.png" alt="Mobile stage with stacked wordmark and unclipped avatar" width="280" /> | <img src="./docs/images/06_mobile_reply_card.png" alt="Mobile warm frosted stone reply card with Hide toggle" width="280" /> |
+| Stacked `PRADEEP / SELLADURAI` header, `Resume ↗`, `Menu` popover, full TV bezel framing | Centered `^ Show reply` / `⌄ Hide` chip and warm frosted stone reply sheet |
+
+---
+
+## How It Works
 
 ```text
-  Mic (16 kHz PCM) ──▶ WS /audio ───▶ Pipecat + RNNoise + Gemini Live ──▶ 24 kHz Audio + Barge-in Flush
-                                                                              │
-  Typed / Chips ─────▶ POST /text ──▶ Groq Qwen + Deterministic Fallback ─────┼──▶ SessionManager (Unified Context)
-                                                                              │
-  Browser GenUI ◀───── GET /events ─▶ Session-Scoped SSE Queue ◀──────────────┘
+Mic (16 kHz PCM)  ──▶ WS /audio   ──▶ Pipecat + RNNoise + Gemini Live ──▶ 24 kHz audio + barge-in stop
+                                                                             │
+Typed query       ──▶ POST /text  ──▶ Groq Qwen + deterministic fallback ────┼──▶ SessionManager (1 session)
+                                                                             │
+GenUI & trace     ◀── GET /events ──▶ Session-scoped SSE stream ─────────────┘
+
+AI clients / bots ──▶ /mcp, /llms.txt, /llms-full.txt, /api/okf/* ──────────▶ SQLite + WAL + FTS5 graph (OKF)
 ```
 
-- **LLMs handle intent and synthesis.** Deterministic backend state (`SessionManager`, `ConnectionRegistry`, tool fallbacks, and REST endpoints) handles routing, context continuity, and side effects.
-- **Zero-mic friendly.** Visitors can enter immediately via **"Talk with me"** (voice-first) or **"Explore silently"** (text + GenUI mode).
+- **LLMs handle wording and intent.** Routing, session memory, visibility checks, rate limits, email sending, and tool fallbacks run in normal Python code.
+- **One session across voice and text.** Switching from voice to typing keeps the conversation history and compressed summary.
+- **Public vs private separation.** Public endpoints only read `visibility="public"` nodes. Imported facts default to `visibility="draft"` and require a Bearer token to read private nodes, create writes, or promote drafts.
 
 ---
 
-## Inside the Experience
+## Core Components
 
-| 01 // Studio Entry | 02 // 3D Stage & Spatial TV | 03 // Live GenUI Slates |
-| :---: | :---: | :---: |
-| <img src="./docs/images/01_landing_entry.png" alt="Landing Entry" width="100%" /> | <img src="./docs/images/02_3d_stage_overview.png" alt="3D Stage Overview" width="100%" /> | <img src="./docs/images/03_genui_featured_projects.png" alt="GenUI Featured Projects" width="100%" /> |
-| Audio-unlocked editorial intro with silent browse fallback | Three.js `tv_man_titan` with a `1024×1024` dynamic CRT face | Side slates for projects, skills, GitHub commits, and credentials |
-
----
-
-## Engineering Highlights
-
-| Subsystem | Implementation | Why It Matters |
+| Part | Stack / Implementation | Purpose |
 | :--- | :--- | :--- |
-| **Voice Track** | FastAPI WebSocket + Pipecat + Gemini Live (`gemini-3.1-flash-live-preview`) + RNNoise | Bidirectional PCM streaming with instant browser audio flush on `InterruptionFrame` |
-| **Text Track** | Groq (`qwen/qwen3.8-27b`) + `<think>` sanitizer + deterministic tool fallback | Fast typed responses without draining Gemini Live quotas; GenUI slates never silently skip |
-| **Unified Memory** | Per-session `SessionManager` + `SummaryAppliedEvent` persistence | Voice ↔ text handoffs preserve context and compressed summaries across pause/resume |
-| **3D & TV Canvas** | Three.js (`0.176.0`), Meshopt-compressed `.glb`, `1024×1024` HTML5 Canvas texture | Projects verified credentials directly onto the in-scene monitor during dialogue |
-| **Live Integrations** | GitHub REST v3 (5-min TTL cache), deterministic `/api/contact` & `/api/resume` | Real latest commits, open-source PRs, and SMTP PDF resume dispatch |
-| **Abuse Guard** | Sliding-window IP rate limiter + max concurrent WebSocket cap | Protects live inference keys on public cloud deployments |
+| **Voice Pipeline** | FastAPI WebSocket + Pipecat (`>=1.7.0,<2.0.0`) + Gemini Live (`gemini-3.1-flash-live-preview`) + RNNoise | Bidirectional PCM streaming with interruption handling and 60s inactivity pause |
+| **Text Agent** | Groq (`qwen/qwen3.8-27b`) via `AsyncOpenAI` + `<think>` stripping + deterministic fallback | Fast typed answers without spending Gemini Live quota |
+| **3D Stage** | Three.js `0.176.0`, Meshopt `.glb`, `1024×1024` canvas screen texture (`tvScreenManager.js`) | Interactive CRT-head character; displays verified credentials on screen |
+| **Knowledge Graph (OKF)** | SQLite + WAL + FTS5 (`base_pipeline/backend/core/okf/`) | Typed nodes/edges, GitHub repo/PR sync (`sync.py`), LLM draft importer (`importer.py`) |
+| **Remote MCP** | Streamable HTTP (`POST /mcp`) + SSE (`GET /mcp`, `POST /mcp/messages`) | Connects Antigravity, Claude, ChatGPT, and other MCP clients to the graph |
+| **Role Fit & Trace** | `POST /api/fit-analyze` + native top-layer `TRACE` popover | Checks a pasted job description against public graph facts; shows live turn telemetry |
+| **SEO / GEO** | `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, `/profile` | Server-rendered profile with JSON-LD `@graph` for search and AI crawlers |
+| **Contact & Resume** | `smtplib` (`smtp.gmail.com:587`) in worker threads | Sends contact form messages and PDF resume attachments via Gmail App Password |
+| **Protection** | Sliding-window IP rate limiter + `VoiceConcurrencyGuard` + fail-closed Bearer auth | Caps concurrent voice WebSockets and blocks unauthorized writes |
 
 ---
 
-## Repository Map
+## Endpoints
+
+### Web & Conversational Routes
+| Method | Path | Notes |
+| :--- | :--- | :--- |
+| `GET` | `/` | Main 3D + voice/text app (`Cache-Control: no-cache`) |
+| `GET` | `/profile` | Static HTML profile (experience, projects, PRs, certs, FAQs, JSON-LD) |
+| `GET` | `/health` | Container health check |
+| `GET` | `/events` | Session-scoped SSE stream for GenUI slates and trace updates |
+| `POST` | `/text` | Text agent query (Groq + deterministic tool fallback) |
+| `WS` | `/audio` | Live voice pipeline (Gemini Live + Pipecat) |
+| `POST` | `/api/fit-analyze` | Matches a job description strictly against public OKF nodes |
+| `POST` | `/api/contact` | Sends contact email to `SENDER_EMAIL` |
+| `POST` | `/api/resume` | Emails resume PDF to visitor |
+
+### Knowledge Graph, MCP & Crawler Routes
+| Method | Path | Auth | Notes |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/llms.txt` | Public | Concise Markdown summary for LLMs |
+| `GET` | `/llms-full.txt` | Public | Extended technical profile dossier |
+| `GET` | `/robots.txt`, `/sitemap.xml` | Public | Search & AI crawler directives |
+| `GET` | `/api/okf/public` | Public | Full public graph JSON |
+| `POST` | `/api/okf/query` | Public (Bearer for private/draft) | FTS5 + graph neighbor query |
+| `GET` | `/api/okf/openapi.json` | Public | OpenAPI schema for ChatGPT Actions |
+| `POST` / `GET` | `/mcp`, `/mcp/messages` | Public read / Bearer write | Remote MCP (Streamable HTTP + SSE) |
+| `POST` | `/api/okf/nodes`, `/api/okf/edges` | Bearer `OKF_ADMIN_TOKEN` | Create or update nodes/edges |
+| `GET` / `POST` | `/api/okf/drafts`, `/api/okf/drafts/{id}/promote` | Bearer `OKF_ADMIN_TOKEN` | Review and promote `draft` memories |
+| `POST` | `/api/okf/import`, `/api/okf/sync` | Bearer `OKF_ADMIN_TOKEN` | Distill text into drafts / trigger GitHub sync |
+
+---
+
+## UI Details
+
+- **Desktop header:** `PRADEEP SELLADURAI`, `GitHub`, `LinkedIn`, `Resume ↗`, `JD Fit`, `Trace`, `Contact`.
+- **Mobile header (`<= 640px`):** Stacked `PRADEEP` / `SELLADURAI` wordmark, `Resume ↗`, and a `Menu` popover with `44px` touch rows (`GitHub`, `LinkedIn`, `JD Fit Analyzer`, `Contact`).
+- **Bottom dock:**
+  - **Idle / text composer:** `[ Ask anything...  (ılı) ]` (`420px` max width). Empty button starts voice (`ılı`); typing morphs it into send (`↑`).
+  - **Active voice call bar:** `[ ⌨  • Listening…  (❚❚) (×) ]` (`225–236 × 43px`).
+  - **Context-aware resting mode:** Entering via *"Talk with me"* makes `×` return to a compact **`[ ⌨  (ılı Talk) ]`** pill (`123 × 43px`). Entering via *"Explore silently"* or tapping `⌨` makes `×` return to the text composer.
+- **GenUI slates:** Frameless left-stage panel on desktop (no overlap over the avatar) and warm frosted stone sheet on mobile. New turns automatically dismiss stale slates.
+- **Mobile transcript toggle:** Hidden at idle; reveals as a centered **`^ Show reply`** / **`⌄ Hide`** chip after the first message, expanding into a warm frosted stone card.
+- **Responsive portrait camera:** Uses horizontal-FOV calibration, unclamped `OrbitControls` distance (`1.5–8.0`, zoom disabled), and a single versioned ES module import (`./avatar.js?v=105`) so mobile browsers don't run stale cached code.
+
+---
+
+## Project Structure
 
 ```text
 portfolio_agentic/
-├── app.py                        # Root ASGI entrypoint
-├── base_pipeline/
-│   ├── backend/
-│   │   ├── app.py                # FastAPI gateway (/audio, /text, /events, /api/contact, /api/resume)
-│   │   ├── config.py             # Env configuration & rate-limit settings
-│   │   ├── core/                 # SessionManager, ConnectionRegistry, RateLimiter, Data/GitHub/Email services
-│   │   ├── voice/                # Pipecat + Gemini Live pipeline, prompts, and voice tools
-│   │   ├── text/                 # Groq Qwen text agent, prompts, and text tools
-│   │   └── data/                 # Structured portfolio knowledge base (JSON)
-│   ├── frontend/                 # Three.js stage, TV screen canvas, Web Audio worklet, GenUI slates
-│   ├── Dockerfile                # Single-worker ARM64/x86_64 production image
-│   └── run.py                    # Local / AppSail runner
-└── deploy/oci/                   # Oracle Cloud Always Free (Ampere A1) Caddy + Docker Compose guide
+├── AGENTS.md                        # Invariants and quick-start guide for AI coding agents
+├── docs/
+│   ├── MULTI_AGENT_SETUP.md         # Connecting Antigravity, Claude, ChatGPT, Grok
+│   ├── PROJECT_ANALYSIS_AND_OPS.md  # Architecture notes and operations runbook
+│   └── images/                      # Current UI screenshots
+├── deploy/oci/
+│   ├── docker-compose.yml           # portfolio + caddy + persisted okf_data volume
+│   ├── Caddyfile                    # Auto-HTTPS, unbuffered /events* & /mcp*, WS proxy
+│   └── DEPLOY_OCI.md                # Full Oracle Cloud setup and troubleshooting
+└── base_pipeline/
+    ├── Dockerfile                   # Single-worker python:3.11-slim image
+    ├── requirements.txt
+    ├── .env.example
+    ├── run.py
+    ├── backend/
+    │   ├── app.py                   # FastAPI entrypoint
+    │   ├── config.py                # Environment variables & paths
+    │   ├── core/
+    │   │   ├── connection_registry.py
+    │   │   ├── session_manager.py
+    │   │   ├── rate_limiter.py
+    │   │   ├── okf/                 # store, seed, sync, security, api, mcp_server, seo, fit_analyzer, importer
+    │   │   └── services/            # data_service, github_service, email_service
+    │   ├── text/                    # Groq text agent, prompts, tools
+    │   ├── voice/                   # Pipecat + Gemini Live pipeline, prompts, tools
+    │   └── data/                    # Static JSONs (certifications, FAQs, fallbacks)
+    └── frontend/
+        ├── index.html
+        ├── css/style.css
+        └── js/                      # main.js, avatar.js, tvScreenManager.js, gemini-client.js, media-handler.js
 ```
 
 ---
@@ -72,30 +151,74 @@ git clone https://github.com/Cyberpradeep/portfolio_agentic.git
 cd portfolio_agentic
 
 python -m venv base_pipeline/venv
-# Windows: base_pipeline\venv\Scripts\activate
-# Linux/macOS: source base_pipeline/venv/bin/activate
+# Windows PowerShell: .\base_pipeline\venv\Scripts\Activate.ps1
+# Linux / macOS:      source base_pipeline/venv/bin/activate
+
 pip install -r base_pipeline/requirements.txt
-
 cp base_pipeline/.env.example base_pipeline/.env
-# Add GEMINI_API_KEY and GROQ_API_KEY inside base_pipeline/.env
-
-python base_pipeline/run.py
 ```
 
-Open `http://localhost:8000`.
+Add `GEMINI_API_KEY` and `GROQ_API_KEY` to `base_pipeline/.env`, then run:
+
+```powershell
+# Windows PowerShell
+$env:PYTHONPATH="base_pipeline\backend"
+.\base_pipeline\venv\Scripts\python.exe .\base_pipeline\backend\app.py
+```
+
+```bash
+# Linux / macOS
+PYTHONPATH=base_pipeline/backend python3 base_pipeline/backend/app.py
+```
+
+Open `http://localhost:8000` (or the `PORT` set in `base_pipeline/.env`).
 
 ---
 
-## Deploy on Oracle Cloud Free Tier (OCI Ampere A1)
+## Environment Variables
 
-Browser microphone access requires **HTTPS / WSS**. The included [deploy/oci/](./deploy/oci/DEPLOY_OCI.md) setup pairs a single-worker container with **Caddy** for automatic Let's Encrypt TLS and unbuffered SSE streaming:
+| Variable | Required | Notes |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | Yes (voice) | Gemini Live API key |
+| `MODEL` | No | Default: `gemini-3.1-flash-live-preview` |
+| `VOICE_ID` | No | Default: `Puck` |
+| `GROQ_API_KEY` | Yes (text) | Groq API key for typed chat and fit analysis |
+| `GROQ_MODEL` | No | Default: `qwen/qwen3.8-27b` |
+| `ALLOWED_ORIGINS` | Prod | Set to `https://pradeepselladurai.me` on OCI |
+| `SENDER_EMAIL` | Optional | Gmail address used for contact & resume SMTP |
+| `SENDER_PASSWORD` | Optional | **16-char Gmail App Password** (not your login password, no spaces) |
+| `GITHUB_PAT` | Optional | Raises GitHub REST API limit from 60 to 5000 req/hr |
+| `OKF_ADMIN_TOKEN` | Prod | Bearer token for private reads, writes, imports, and draft promotion |
+| `PUBLIC_SITE_URL` | Prod | Canonical URL for SEO/GEO endpoints (`https://pradeepselladurai.me`) |
+
+Never commit `.env`, `base_pipeline/backend/data/okf/`, or `*.db*`.
+
+---
+
+## Deploy on Oracle Cloud Free Tier (OCI)
+
+Currently hosted on an Always Free **`VM.Standard.E2.1.Micro`** (`1 OCPU`, `1 GB RAM + 2 GB swap`, Ubuntu 24.04) with Docker Compose and **Caddy** for automatic HTTPS/WSS (required for browser microphone access) and unbuffered `/events*` + `/mcp*` streaming.
+
+Keep `--workers 1` in `Dockerfile` and `run.py` — `SessionManager`, `ConnectionRegistry`, rate limiters, and MCP SSE sessions live in process memory.
 
 ```bash
-cd deploy/oci
-PORTFOLIO_DOMAIN=your-domain.com docker compose up -d --build
+# Rebuild and redeploy after pushing to main
+cd ~/portfolio_agentic && git pull origin main && cd deploy/oci && docker compose up -d --build && docker compose ps
+
+# Reload container after editing .env only (no rebuild needed)
+cd ~/portfolio_agentic/deploy/oci && docker compose up -d --force-recreate portfolio
 ```
 
-Full step-by-step setup (VCN ports, `iptables`, `.env` production keys, and verification): **[deploy/oci/DEPLOY_OCI.md](./deploy/oci/DEPLOY_OCI.md)**.
+See [deploy/oci/DEPLOY_OCI.md](./deploy/oci/DEPLOY_OCI.md) for full provisioning, firewall rules, swap setup, and backups.
+
+---
+
+## Notes & Constraints
+
+- `base_pipeline/frontend/js/tvScreenManager.js` is intentionally frozen unless changing the 3D CRT display itself.
+- Work associated with Elverve (`Enterprise Multi-Agent L1 IT Support & SOP Governance Platform`, `Hospital Voice AI Assistant`, `AI Voice Screening`) intentionally keeps `github_url = null` and omits client identities or internal codenames.
+- `seed.py` only seeds an empty database. Updating `seed.py` will not overwrite existing rows inside the persisted `oci_okf_data` volume.
+- More docs: [AGENTS.md](./AGENTS.md) · [docs/MULTI_AGENT_SETUP.md](./docs/MULTI_AGENT_SETUP.md) · [docs/PROJECT_ANALYSIS_AND_OPS.md](./docs/PROJECT_ANALYSIS_AND_OPS.md)
 
 ---
 
