@@ -3,7 +3,7 @@
         {
             "id": "introduce_yourself",
             "question": "Tell me about yourself",
-            "answer": "Hi, I'm Pradeep Selladurai, a Cyber Security undergraduate at Muthayammal Engineering College graduating in 2027. My primary focus is now AI Engineering. I currently work on AI and AI-agent projects at Elverve, while keeping company-specific details private. My main areas are Agentic AI, Voice AI, Context Engineering, real-time AI systems, agent orchestration, and practical LLM applications. I have also independently built projects such as the Hospital Voice AI Assistant, English Tutor Companion, GenAI Coach, and PizzaBot, and I have researched topics such as agent loops, agent harnesses, deterministic orchestration, FSMs, MCP, RAG, and Gemini model behavior."
+            "answer": "Hi, I'm Pradeep Selladurai, a final-year CSE (Cyber Security) undergraduate at Muthayammal Engineering College graduating in 2027 (CGPA 8.4). My focus is AI Engineering, Agentic AI, Voice AI, and Forward Deployed Engineering. Through my internship at Elverve Technologies, I've worked on multi-agent L1 IT support governance, outbound telephony screening, and a Hospital Voice AI Assistant prototype (keeping client/internal details private). My public builds include this 3D Agentic Portfolio, ZeroKey, PROTEUS, Agent-Skills, English Tutor Companion, and MonoSpend."
         },
         {
             "id": "career_goal",
@@ -47,7 +47,7 @@
         {
             "id": "hospital_project_overview",
             "question": "Tell me about your hospital voice AI project",
-            "answer": "The Hospital Voice AI Assistant is a real-time speech-to-speech appointment assistant supporting booking, cancellation, updating, and viewing appointments. It uses Gemini Live, Pipecat, FastAPI, WebSockets, Exotel, function calling, and Generative UI. A major part of the work involved understanding context, state, orchestration, and real-time interaction rather than only the voice model itself."
+            "answer": "The Hospital Voice AI Assistant was an Elverve client prototype (developed and tested; not deployed in live clinic production) for real-time speech-to-speech appointment booking, cancellation, updating, and viewing. Built with Gemini Live, Pipecat, FastAPI, WebSockets, Exotel, Deepgram, Cartesia, and MySQL, it focused heavily on deterministic FSM state transitions, ContextWindowCompression, and Generative UI."
         },
         {
             "id": "hospital_project_challenge",
@@ -91,7 +91,7 @@
         {
             "id": "dream_role",
             "question": "What role are you targeting?",
-            "answer": "I am primarily targeting AI Engineer, Generative AI Engineer, Agentic AI Engineer, and Applied AI Engineer roles, especially roles where I can work on the engineering side of real AI systems."
+            "answer": "I am targeting AI Engineer, Agentic AI Engineer, Voice AI Engineer, Applied AI Engineer, and Forward Deployed Engineer (FDE) roles where I can build reliable, tool-using production AI systems."
         }
     ]
 }

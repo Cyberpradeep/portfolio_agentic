@@ -3,8 +3,8 @@
         {
             "id": "hospital_voice_ai_assistant",
             "name": "Hospital Voice AI Assistant",
-            "type": "Professional Project",
-            "status": "Completed",
+            "type": "Elverve Client Work · Voice AI",
+            "status": "Developed & Tested (Not in Production)",
             "visibility": "Can be discussed without exposing client-specific information",
             "category": [
                 "Voice AI",
@@ -13,7 +13,7 @@
                 "Speech-to-Speech Systems"
             ],
             "summary": "A real-time hospital appointment booking assistant that allows users to interact through natural voice conversations for booking, cancelling, updating and viewing appointments.",
-            "github_url": "https://github.com/Cyberpradeep/Conversational_ai_for_appointment_booking.git",
+            "github_url": null,
             "problem_statement": "Traditional hospital appointment systems require manual interaction, waiting times and complex navigation. The goal was to create a natural voice-based assistant that could handle appointment workflows through both web and phone channels.",
             "my_role": [
                 "Voice AI Development",
