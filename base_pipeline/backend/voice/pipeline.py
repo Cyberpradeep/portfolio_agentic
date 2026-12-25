@@ -198,7 +198,7 @@ async def run_voice_session(websocket: WebSocket, session_id: str):
         initial_messages = [
             {
                 "role": "user",
-                "content": "Hey! Give the visitor your funny, upbeat opening greeting: playfully compare yourself to ChatGPT running on extra coffee with zero subscription, introduce yourself as Pradeep's AI digital twin, and ask what they'd like to explore!",
+                "content": "Hey! Deliver a short, dry, natural opening greeting: introduce yourself as the TV that talks so the visitor doesn't have to scroll a PDF, mention you can walk through Pradeep's multi-agent work, voice apps, and the bugs he had to fix (even the gaps), and ask where they want to start. Do not claim training or fine-tuning.",
             }
         ]
     else:
