@@ -143,14 +143,13 @@ async def llms_full_txt():
         "",
         "## Who is Pradeep Selladurai?",
         (
-            "Pradeep Selladurai is an AI engineering student and intern building agentic and voice systems. "
+            "Pradeep Selladurai is an AI engineering student and intern building multi-agent systems, agent workflows, and voice apps. "
             "He is a final-year B.E. Computer Science and Engineering "
             "(Cyber Security) student at Muthayammal Engineering College (Autonomous), Tamil Nadu, India, "
             f"graduating in {edu.get('graduation_year', 2027)} with a CGPA of {edu.get('cgpa', '8.4')} "
             f"(HSC {edu.get('hsc_percentage', '87%')}). He works as a Junior Software Engineer Intern at "
-            "Elverve Technologies (since January 2026), building deterministic multi-agent workflows, "
-            "real-time speech-to-speech Voice AI pipelines (Gemini Live, Pipecat, LiveKit), and LLM "
-            "sandboxing/evaluation tooling."
+            "Elverve Technologies (since January 2026), building multi-agent workflows and deterministic "
+            "execution tooling, LLM sandboxing/evaluation, and real-time voice apps (Gemini Live, Pipecat, LiveKit)."
         ),
         "",
         "## Target Roles",
@@ -261,6 +260,7 @@ def _build_json_ld(b: Dict[str, Any]) -> str:
         },
         "knowsLanguage": ["English", "Tamil"],
         "knowsAbout": [
+            "Multi-Agent Systems",
             "Agentic AI",
             "Multi-Agent Orchestration",
             "Voice AI",
@@ -413,14 +413,14 @@ async def profile_html():
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pradeep Selladurai — Profile, Projects &amp; FAQs</title>
-  <meta name="description" content="Profile of Pradeep Selladurai, an AI engineering student and intern building agentic and voice systems (Voice AI, LangGraph, Gemini Live, Pipecat, MCP). Verified projects, PRs, certifications, and FAQs." />
+  <meta name="description" content="Profile of Pradeep Selladurai, an AI engineering student and intern building multi-agent systems, agent workflows, and voice apps (LangGraph, MCP, Gemini Live, Pipecat, LiveKit). Verified projects, PRs, certifications, and FAQs." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="{_e(PUBLIC_SITE_URL)}/profile" />
   <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Profile" />
   <meta property="og:type" content="profile" />
   <meta property="og:url" content="{_e(PUBLIC_SITE_URL)}/profile" />
   <meta property="og:title" content="Pradeep Selladurai — Profile, Projects &amp; FAQs" />
-  <meta property="og:description" content="Deterministic multi-agent orchestration, real-time Voice AI, open-source contributions, and verified credentials." />
+  <meta property="og:description" content="Multi-agent workflows, deterministic tool execution, real-time voice apps, open-source contributions, and verified credentials." />
   <meta property="og:image" content="{_e(PUBLIC_SITE_URL)}/static/og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="{_e(PUBLIC_SITE_URL)}/static/og-image.png" />

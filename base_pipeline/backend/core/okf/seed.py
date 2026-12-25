@@ -43,14 +43,14 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
         summary=(
             "Final-year B.E. CSE (Cyber Security) student at Muthayammal Engineering College "
             "(CGPA 8.4, graduating 2027) and Junior Software Engineer Intern at Elverve Technologies "
-            "(since Jan 2026). Specializes in deterministic multi-agent orchestration, real-time "
-            "speech-to-speech Voice AI (Gemini Live, Pipecat, LiveKit), and production-grade LLM sandboxing."
+            "(since Jan 2026). Builds multi-agent workflows, deterministic execution tooling, LLM "
+            "sandboxing/evaluation, and real-time voice apps (Gemini Live, Pipecat, LiveKit)."
         ),
         aliases=["Pradeep", "Prap", "Cyberpradeep", "Pradeep S"],
         attributes={
             "name": "Pradeep Selladurai",
-            "title": "AI engineering student and intern building agentic and voice systems",
-            "tagline": "Building deterministic multi-agent workflows, real-time Voice AI pipelines, and reliable LLM infrastructure.",
+            "title": "AI engineering student and intern building multi-agent and voice systems",
+            "tagline": "Building multi-agent workflows, deterministic tool execution, and real-time voice apps.",
             "location": "Tamil Nadu, India",
             "email": "pradeep07selladurai@gmail.com",
             "github": "https://github.com/Cyberpradeep",

@@ -25,12 +25,12 @@
         {
             "id": "strongest_skill",
             "question": "What is your strongest technical area?",
-            "answer": "My strongest area is the combination of Agentic AI, Voice AI, and Context Engineering. I have practical experience with speech-to-speech systems, real-time conversations, tool and function calling, context management, token optimization, workflow orchestration, and FSM-based deterministic control."
+            "answer": "My strongest area is the combination of multi-agent systems, Agentic AI, and Context Engineering, alongside real-time Voice AI. I have practical experience with LangGraph multi-agent workflows, SOP governance, deterministic tool execution, FSM-based control, MCP, speech-to-speech apps, and token/state optimization."
         },
         {
             "id": "what_is_context_engineering",
             "question": "What is Context Engineering?",
-            "answer": "I think of Context Engineering as designing and controlling the information and state given to an LLM at each step of an application. It includes context management, slicing, summarization, memory, retrieval, state management, and token optimization. I explored these problems directly while working with long-running real-time Voice AI conversations."
+            "answer": "I think of Context Engineering as designing and controlling the information and state given to an LLM at each step of an application. It includes context management, slicing, summarization, memory, retrieval, state management, and token optimization. I explored these problems directly while working on multi-agent workflows and long-running real-time voice conversations."
         },
         {
             "id": "prompting_techniques",
