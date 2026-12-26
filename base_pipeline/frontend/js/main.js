@@ -1276,7 +1276,7 @@ function renderGenUIContactModal() {
     <div class="slate-ledger" style="margin-top: 10px; margin-bottom: 8px;">
       <div class="ledger-row">
         <span class="ledger-key">DIRECT EMAIL</span>
-        <span class="ledger-val"><a href="mailto:selladuraipradeep@gmail.com" style="color: #111; text-decoration: underline;">selladuraipradeep@gmail.com</a></span>
+        <span class="ledger-val"><a href="mailto:pradeepnaveen930@gmail.com" style="color: #111; text-decoration: underline;">pradeepnaveen930@gmail.com</a></span>
       </div>
       <div class="ledger-row">
         <span class="ledger-key">LOCATION</span>

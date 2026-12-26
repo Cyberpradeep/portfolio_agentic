@@ -52,7 +52,7 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
             "title": "AI engineering student and intern building multi-agent and voice systems",
             "tagline": "Building multi-agent workflows, deterministic tool execution, and real-time voice apps.",
             "location": "Tamil Nadu, India",
-            "email": "pradeep07selladurai@gmail.com",
+            "email": "pradeepnaveen930@gmail.com",
             "github": "https://github.com/Cyberpradeep",
             "github_username": "Cyberpradeep",
             "linkedin": "https://www.linkedin.com/in/pradeepselladurai/",
