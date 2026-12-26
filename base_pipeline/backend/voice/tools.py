@@ -41,7 +41,7 @@ GEMINI_VOICE_TOOLS = [
                 properties={
                     "project_name": types.Schema(
                         type=types.Type.STRING,
-                        description="The name of the project (e.g., 'Hospital Voice AI Assistant', 'English Tutor Companion', 'GenAI Coach', 'PizzaBot')"
+                        description="The name of the project (e.g., 'Conversational 3D Agentic Portfolio', 'Enterprise Multi-Agent L1 IT Support & SOP Governance Platform', 'Hospital Voice AI Assistant', 'ZeroKey')"
                     )
                 },
                 required=["project_name"]
@@ -143,7 +143,7 @@ GEMINI_VOICE_TOOLS = [
         ),
         types.FunctionDeclaration(
             name="show_skills",
-            description="Displays the visual skills matrix on screen. Call whenever mentioning programming languages or frameworks.",
+            description="Displays the visual skills matrix on screen. Call when the visitor asks broadly about skills or tech stack; do NOT call mid-explanation of a specific project so it does not overwrite the project card.",
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={
