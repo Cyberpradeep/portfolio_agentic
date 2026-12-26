@@ -342,11 +342,26 @@ html, body {
   margin-bottom: 10px;
 }
 
+/* Prevent static HTML intro text from flashing before JS character animation starts */
+.intro-pending {
+  opacity: 0;
+}
+
 .intro-bar {
   width: 0%;
   height: 100%;
   background: #111111;
   transition: width 0.25s ease;
+}
+
+.intro-bar.is-indeterminate {
+  width: 35% !important;
+  animation: introIndeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes introIndeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
 }
 
 .intro-meta-row {

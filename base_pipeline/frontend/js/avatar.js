@@ -274,6 +274,7 @@ function runIntroSequence() {
 
   function splitIntoAnimatedWordsAndChars(element, text, startDelayMs, charStepMs = 50) {
     if (!element) return startDelayMs + (text.length * charStepMs);
+    element.classList.remove('intro-pending');
     element.innerHTML = '';
     
     // Split by spaces so each word is wrapped in an unbreakable .intro-word container
@@ -309,19 +310,19 @@ function runIntroSequence() {
     return currentDelay;
   }
 
-  // 1. "Vanakkam," (deliberate, warm character entrance)
-  let delay = 250;
-  delay = splitIntoAnimatedWordsAndChars(greetingEl, 'Vanakkam,', delay, 80);
+  // 1. "Vanakkam," (snappy warm entrance without waiting seconds on repeat visits)
+  let delay = 60;
+  delay = splitIntoAnimatedWordsAndChars(greetingEl, 'Vanakkam,', delay, 45);
 
-  // 2. Deliberate pause, then "Pradeep Selladurai" (unbroken words, bold, confident pace)
-  delay += 320;
-  delay = splitIntoAnimatedWordsAndChars(nameEl, 'Pradeep Selladurai', delay, 65);
+  // 2. Short pause, then "Pradeep Selladurai"
+  delay += 180;
+  delay = splitIntoAnimatedWordsAndChars(nameEl, 'Pradeep Selladurai', delay, 38);
 
-  // 3. Deliberate pause, then "Talk with me" (clean, rhythmic pace)
-  delay += 380;
-  delay = splitIntoAnimatedWordsAndChars(actionEl, 'Talk with me', delay, 55);
+  // 3. Short pause, then "Talk with me"
+  delay += 200;
+  delay = splitIntoAnimatedWordsAndChars(actionEl, 'Talk with me', delay, 32);
 
-  return delay + 800; // Generous hold duration
+  return delay + 350;
 }
 
 function loadTitanModel() {
@@ -457,22 +458,33 @@ function loadTitanModel() {
     tryDismissLoading();
   }, introDuration);
 
+  let hasByteProgress = false;
+  let lastRenderedPct = 0;
+
+  function renderLoadProgress(pct) {
+    const clamped = Math.max(lastRenderedPct, Math.min(100, Math.round(pct)));
+    lastRenderedPct = clamped;
+    if (loadingProgress) {
+      loadingProgress.classList.remove('is-indeterminate');
+      loadingProgress.style.width = `${clamped}%`;
+    }
+    if (percentEl) percentEl.textContent = `${clamped}%`;
+    if (statusTextEl) {
+      if (clamped < 50) statusTextEl.textContent = 'LOADING 3D STAGE';
+      else if (clamped < 85) statusTextEl.textContent = 'INITIALIZING SCENE';
+      else statusTextEl.textContent = 'PREPARING ASSETS';
+    }
+  }
+
   const manager = new THREE.LoadingManager(
     () => {
       isModelLoaded = true;
-      if (loadingProgress) loadingProgress.style.width = '100%';
-      if (percentEl) percentEl.textContent = '100%';
+      renderLoadProgress(100);
       tryDismissLoading();
     },
     (url, loaded, total) => {
-      const pct = Math.round((loaded / total) * 100);
-      if (loadingProgress) loadingProgress.style.width = `${pct}%`;
-      if (percentEl) percentEl.textContent = `${pct}%`;
-      if (statusTextEl) {
-        if (pct < 50) statusTextEl.textContent = 'LOADING 3D STAGE';
-        else if (pct < 90) statusTextEl.textContent = 'INITIALIZING SCENE';
-        else statusTextEl.textContent = 'PREPARING ASSETS';
-      }
+      if (hasByteProgress) return;
+      renderLoadProgress((loaded / total) * 100);
     },
     (err) => {
       console.error('Error loading model asset:', err);
@@ -576,9 +588,25 @@ function loadTitanModel() {
           tvScreenManager.setMode(ScreenModes.IDLE);
         }
       },
-      undefined,
+      (xhr) => {
+        if (xhr && xhr.lengthComputable && xhr.total > 0) {
+          hasByteProgress = true;
+          renderLoadProgress((xhr.loaded / xhr.total) * 99);
+        } else if (xhr && xhr.loaded > 0) {
+          hasByteProgress = true;
+          if (loadingProgress && lastRenderedPct === 0) {
+            loadingProgress.classList.add('is-indeterminate');
+          }
+          if (statusTextEl && lastRenderedPct === 0) {
+            statusTextEl.textContent = 'LOADING 3D STAGE';
+          }
+        }
+      },
       (error) => {
         console.error('An error happened while loading GLTF:', error);
+        if (loadingProgress) loadingProgress.classList.remove('is-indeterminate');
+        isModelLoaded = true;
+        tryDismissLoading();
       }
     );
   }, 40);
