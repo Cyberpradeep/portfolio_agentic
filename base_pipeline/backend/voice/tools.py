@@ -8,6 +8,7 @@ from google.genai import types
 from pipecat.services.llm_service import FunctionCallParams
 
 from core.connection_registry import connection_registry
+from core.rate_limiter import is_allowed_external_url, rate_limiter
 from core.services import data_service, email_service, github_service
 
 
@@ -426,6 +427,12 @@ def register_voice_tools(llm, session_id: str):
         await p.result_callback({"count": len(results), "results": results})
 
     async def send_contact_email(p: FunctionCallParams):
+        allowed, retry_after = rate_limiter.allow("agent_email", session_id, 3, window_seconds=300.0)
+        global_ok, g_retry = rate_limiter.allow("agent_email_global", "all", 10, window_seconds=300.0) if allowed else (False, retry_after)
+        if not allowed or not global_ok:
+            wait_s = retry_after if not allowed else g_retry
+            await p.result_callback({"success": False, "message": f"Email rate limit reached. Please wait {wait_s}s or use the Contact form."})
+            return
         user_email = p.arguments.get("user_email")
         user_message = p.arguments.get("user_message")
         email_subject = p.arguments.get("email_subject")
@@ -433,6 +440,12 @@ def register_voice_tools(llm, session_id: str):
         await p.result_callback(res)
 
     async def send_resume(p: FunctionCallParams):
+        allowed, retry_after = rate_limiter.allow("agent_email", session_id, 3, window_seconds=300.0)
+        global_ok, g_retry = rate_limiter.allow("agent_email_global", "all", 10, window_seconds=300.0) if allowed else (False, retry_after)
+        if not allowed or not global_ok:
+            wait_s = retry_after if not allowed else g_retry
+            await p.result_callback({"success": False, "message": f"Resume email rate limit reached. Please wait {wait_s}s or use the Contact form."})
+            return
         user_email = p.arguments.get("user_email")
         if not user_email:
             await p.result_callback({"success": False, "message": "User email is missing"})
@@ -441,12 +454,12 @@ def register_voice_tools(llm, session_id: str):
         await p.result_callback(res)
 
     async def open_link(p: FunctionCallParams):
-        url = p.arguments.get("url")
-        if url:
-            await connection_registry.broadcast_to_session(session_id, {"type": "open_link", "url": url})
-            await p.result_callback({"success": True, "message": f"Opened link: {url}"})
-        else:
-            await p.result_callback({"success": False, "message": "No URL provided."})
+        url = (p.arguments.get("url") or "").strip()
+        if not is_allowed_external_url(url):
+            await p.result_callback({"success": False, "message": "Blocked disallowed or unsafe URL."})
+            return
+        await connection_registry.broadcast_to_session(session_id, {"type": "open_link", "url": url})
+        await p.result_callback({"success": True, "message": f"Opened link: {url}"})
 
     async def show_skills(p: FunctionCallParams):
         skills = p.arguments.get("skills", [])

@@ -90,4 +90,37 @@ class VoiceConcurrencyGuard:
                 del self._per_ip[ip]
 
 
+from urllib.parse import urlparse
+
+_ALLOWED_LINK_HOSTS = {
+    "pradeepselladurai.me",
+    "www.pradeepselladurai.me",
+    "github.com",
+    "www.github.com",
+    "linkedin.com",
+    "www.linkedin.com",
+    "reddit.com",
+    "www.reddit.com",
+    "dev.to",
+    "medium.com",
+    "learn.microsoft.com",
+    "www.credly.com",
+    "credly.com",
+}
+
+
+def is_allowed_external_url(raw_url: str) -> bool:
+    """Allow only safe relative portfolio paths or approved HTTPS hosts for LLM open_link."""
+    url = (raw_url or "").strip()
+    if not url or "\r" in url or "\n" in url:
+        return False
+    if url.startswith("/static/"):
+        return ".." not in url
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        return False
+    host = (parsed.hostname or "").lower()
+    return host in _ALLOWED_LINK_HOSTS
+
+
 rate_limiter = SlidingWindowRateLimiter()

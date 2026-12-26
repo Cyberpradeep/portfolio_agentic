@@ -6,6 +6,7 @@ preventing event loop freezes and maintaining audio streaming continuity.
 
 import asyncio
 import os
+import re
 import smtplib
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
@@ -15,18 +16,33 @@ from typing import Dict, Any
 
 from config import SENDER_EMAIL, SENDER_PASSWORD, RESUME_PATH
 
+_EMAIL_RE = re.compile(r"^[^@\s\r\n]+@[^@\s\r\n]+\.[^@\s\r\n]+$")
+
+
+def _clean_header_value(value: str, max_len: int) -> str:
+    return (value or "").replace("\r", " ").replace("\n", " ").strip()[:max_len]
+
 
 def _sync_send_contact_email(user_email: str, user_message: str, email_subject: str) -> Dict[str, Any]:
     if not SENDER_EMAIL or not SENDER_PASSWORD:
         return {"success": False, "message": "SMTP credentials not configured on server"}
 
+    clean_email = _clean_header_value(user_email, 254)
+    clean_subject = _clean_header_value(email_subject or "Portfolio Inquiry", 100) or "Portfolio Inquiry"
+    clean_message = (user_message or "").strip()
+
+    if not _EMAIL_RE.match(clean_email):
+        return {"success": False, "message": "Please provide a valid email address."}
+    if len(clean_message) < 3 or len(clean_message) > 2000:
+        return {"success": False, "message": "Message must be between 3 and 2000 characters."}
+
     msg = MIMEMultipart()
     msg['From'] = SENDER_EMAIL
-    msg['Reply-To'] = user_email
+    msg['Reply-To'] = clean_email
     msg['To'] = SENDER_EMAIL
-    msg['Subject'] = f"[Portfolio Contact] {email_subject}"
+    msg['Subject'] = f"[Portfolio Contact] {clean_subject}"
 
-    body = f"From: {user_email}\nSubject: {email_subject}\n\n{user_message}"
+    body = f"From: {clean_email}\nSubject: {clean_subject}\n\n{clean_message}"
     msg.attach(MIMEText(body, "plain"))
 
     try:
@@ -44,12 +60,16 @@ def _sync_send_resume(user_email: str) -> Dict[str, Any]:
     if not SENDER_EMAIL or not SENDER_PASSWORD:
         return {"success": False, "message": "SMTP credentials not configured on server"}
 
+    clean_email = _clean_header_value(user_email, 254)
+    if not _EMAIL_RE.match(clean_email):
+        return {"success": False, "message": "Please provide a valid email address."}
+
     if not RESUME_PATH.exists():
         return {"success": False, "message": "Resume PDF file not found on server"}
 
     msg = MIMEMultipart()
     msg["From"] = SENDER_EMAIL
-    msg["To"] = user_email
+    msg["To"] = clean_email
     msg["Subject"] = "Pradeep Selladurai - Resume"
 
     body = (
@@ -71,9 +91,9 @@ def _sync_send_resume(user_email: str) -> Dict[str, Any]:
             server.starttls()
             server.login(SENDER_EMAIL, SENDER_PASSWORD)
             server.send_message(msg)
-        return {"success": True, "message": f"Resume dispatched successfully to {user_email}"}
+        return {"success": True, "message": f"Resume dispatched successfully to {clean_email}"}
     except Exception as exc:
-        print(f"[RESUME_ERR] Failed sending resume to {user_email}: {exc}")
+        print(f"[RESUME_ERR] Failed sending resume to {clean_email}: {exc}")
         return {"success": False, "message": "Unable to dispatch resume right now. Please try again later."}
 
 

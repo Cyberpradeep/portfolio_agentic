@@ -183,7 +183,22 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
             )
             final_response = _clean_model_text(follow_up.choices[0].message.content)
         else:
-            fallback_tool = _infer_deterministic_tool(clean_text)
+            raw_content = _clean_model_text(message.content)
+            lower_content = raw_content.lower()
+            is_refusal = any(
+                phrase in lower_content
+                for phrase in (
+                    "only answer questions about pradeep",
+                    "only help with pradeep",
+                    "can't help with",
+                    "cannot help with",
+                    "cannot write",
+                    "can't write",
+                    "outside my scope",
+                    "not a general-purpose assistant",
+                )
+            )
+            fallback_tool = None if is_refusal else _infer_deterministic_tool(clean_text)
             if fallback_tool:
                 func_name = fallback_tool["name"]
                 args = fallback_tool["args"]
@@ -219,7 +234,7 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
                 )
                 final_response = _clean_model_text(follow_up.choices[0].message.content)
             else:
-                final_response = _clean_model_text(message.content)
+                final_response = raw_content
 
         if not final_response:
             final_response = "Done — I have pulled that up on screen for you."
@@ -266,6 +281,6 @@ async def handle_text_query(text: str, session_id: Optional[str] = None) -> Dict
         return {
             "response": err_msg,
             "tools_called": tools_called,
-            "error": str(exc),
+            "error": "internal_error",
             "session_id": sess_key
         }

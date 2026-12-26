@@ -6,6 +6,7 @@ and broadcasting GenUI updates strictly to the calling session.
 
 from typing import Any, Dict, List
 from core.connection_registry import connection_registry
+from core.rate_limiter import is_allowed_external_url, rate_limiter
 from core.services import data_service, email_service, github_service
 
 TEXT_TOOLS: List[Dict[str, Any]] = [
@@ -398,21 +399,32 @@ async def execute_text_tool(name: str, args: dict, session_id: str) -> Dict[str,
             return {"success": False, "error": str(exc)}
 
     elif name == "send_contact_email":
+        allowed, retry_after = rate_limiter.allow("agent_email", session_id, 3, window_seconds=300.0)
+        global_ok, g_retry = rate_limiter.allow("agent_email_global", "all", 10, window_seconds=300.0) if allowed else (False, retry_after)
+        if not allowed or not global_ok:
+            wait_s = retry_after if not allowed else g_retry
+            return {"success": False, "message": f"Email rate limit reached. Please wait {wait_s}s or use the Contact form."}
         user_email = args.get("user_email")
         user_message = args.get("user_message")
         email_subject = args.get("email_subject")
         return await email_service.send_contact_email_async(user_email, user_message, email_subject)
 
     elif name == "send_resume":
+        allowed, retry_after = rate_limiter.allow("agent_email", session_id, 3, window_seconds=300.0)
+        global_ok, g_retry = rate_limiter.allow("agent_email_global", "all", 10, window_seconds=300.0) if allowed else (False, retry_after)
+        if not allowed or not global_ok:
+            wait_s = retry_after if not allowed else g_retry
+            return {"success": False, "message": f"Resume email rate limit reached. Please wait {wait_s}s or use the Contact form."}
         user_email = args.get("user_email")
         if not user_email:
             return {"success": False, "message": "Email address is required"}
         return await email_service.send_resume_async(user_email)
 
     elif name == "open_link":
-        url = args.get("url")
-        if url:
-            await connection_registry.broadcast_to_session(session_id, {"type": "open_link", "url": url})
-        return {"success": bool(url), "url": url}
+        url = (args.get("url") or "").strip()
+        if not is_allowed_external_url(url):
+            return {"success": False, "message": "Blocked disallowed or unsafe URL."}
+        await connection_registry.broadcast_to_session(session_id, {"type": "open_link", "url": url})
+        return {"success": True, "url": url}
 
     return {"error": f"Unknown tool: {name}"}

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from config import OKF_ADMIN_TOKEN
+from config import OKF_ADMIN_TOKEN, PUBLIC_SITE_URL
 from core.okf.importer import distill_memory_bundle
 from core.okf.security import is_admin_authorized, require_admin_bearer
 from core.okf.store import VALID_NODE_TYPES, VALID_VISIBILITIES, okf_store
@@ -71,7 +71,7 @@ async def get_llms_txt():
             f"- Name: {attrs.get('name', 'Pradeep Selladurai')}",
             f"- Role Focus: {', '.join(attrs.get('target_roles', ['AI Engineer', 'Agentic AI Engineer']))}",
             f"- Education: {edu.get('degree', '')}, {edu.get('institution', '')} (Graduating {edu.get('graduation_year', 2027)}, CGPA {edu.get('cgpa', '8.4')}, HSC {edu.get('hsc_percentage', '87%')})",
-            f"- Portfolio: {attrs.get('portfolio_url', 'https://pradeep-twin.duckdns.org')}",
+            f"- Portfolio: {attrs.get('portfolio_url', PUBLIC_SITE_URL)}",
             f"- GitHub: {attrs.get('github', 'https://github.com/Cyberpradeep')}",
             f"- LinkedIn: {attrs.get('linkedin', 'https://www.linkedin.com/in/pradeepselladurai/')}",
             f"- Summary: {person.get('summary', '')}",
