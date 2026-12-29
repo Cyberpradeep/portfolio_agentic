@@ -11,7 +11,7 @@ ROOT_DIR = BASE_DIR.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 DATA_DIR = BASE_DIR / "data"
 MODEL_PATH = FRONTEND_DIR / "model" / "tv_man_titan.optimized.glb"
-RESUME_PATH = BASE_DIR / "PREADEEP.pdf"
+RESUME_PATH = FRONTEND_DIR / "Pradeep_Selladurai_Resume.pdf"
 
 # Load environment files
 load_dotenv(BASE_DIR / ".env")

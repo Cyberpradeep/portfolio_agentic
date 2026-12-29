@@ -125,5 +125,5 @@ docker compose logs --tail=50 portfolio
 
 - `ALLOWED_ORIGINS` defaults to `["*"]` when unset in `.env` — always set `ALLOWED_ORIGINS=https://pradeep-twin.duckdns.org` in OCI production.
 - `tvScreenManager.js:944` can emit a non-finite `createRadialGradient` error under an unready canvas frame (frozen file; do not touch without request).
-- `PREADEEP.pdf` filename carries an old typo; replace across `index.html`, `config.py`, and `voice/prompts.py` when uploading an updated resume.
+- `Pradeep_Selladurai_Resume.pdf` (single copy in `base_pipeline/frontend/`) replaced the old `PREADEEP.pdf` typo across `index.html`, `config.py`, `seo.py`, and `voice/prompts.py`.
 - Hardening already applied (2026-12-21): `voice_guard` `try/finally` around `websocket.accept()`, `rate_limiter` stale-key pruning + rightmost `X-Forwarded-For`, generic `email_service` error messages, `MAX_MCP_SSE_SESSIONS = 20` cap, and `pipecat-ai>=1.7.0,<2.0.0` constraint.

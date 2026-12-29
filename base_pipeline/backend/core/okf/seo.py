@@ -106,7 +106,7 @@ async def sitemap_xml():
         (f"{PUBLIC_SITE_URL}/profile", "weekly", "0.9"),
         (f"{PUBLIC_SITE_URL}/llms.txt", "weekly", "0.8"),
         (f"{PUBLIC_SITE_URL}/llms-full.txt", "weekly", "0.8"),
-        (f"{PUBLIC_SITE_URL}/static/PREADEEP.pdf", "monthly", "0.6"),
+        (f"{PUBLIC_SITE_URL}/static/Pradeep_Selladurai_Resume.pdf", "monthly", "0.6"),
     ]
     entries = "\n".join(
         f"  <url>\n"
@@ -466,7 +466,7 @@ async def profile_html():
         <a href="/">3D Digital Twin</a>
         <a href="https://github.com/Cyberpradeep" rel="noopener noreferrer">GitHub</a>
         <a href="https://www.linkedin.com/in/pradeepselladurai/" rel="noopener noreferrer">LinkedIn</a>
-        <a href="/static/PREADEEP.pdf">Resume</a>
+        <a href="/static/Pradeep_Selladurai_Resume.pdf">Resume</a>
         <a href="/llms.txt">llms.txt</a>
       </nav>
     </header>
