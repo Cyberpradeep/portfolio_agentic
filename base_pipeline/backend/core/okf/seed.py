@@ -662,7 +662,7 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
         ("pr:harness2_159", "google-research/harness2 #159 (Windows compatibility fix)", "open", "https://github.com/google-research/harness2/pull/159", "harness2"),
         ("pr:harness2_160", "google-research/harness2 #160 (--bench local support)", "open", "https://github.com/google-research/harness2/pull/160", "harness2"),
         ("pr:harness2_205", "google-research/harness2 #205", "open", "https://github.com/google-research/harness2/pull/205", "harness2"),
-        ("pr:awesome_agent_skills_432", "VoltAgent/awesome-agent-skills #432", "merged", "https://github.com/VoltAgent/awesome-agent-skills/pull/432", "awesome-agent-skills"),
+        ("pr:awesome_agent_skills_432", "heilcheng/awesome-agent-skills #432", "open", "https://github.com/heilcheng/awesome-agent-skills/pull/432", "awesome-agent-skills"),
     ]
     for pr_id, title, state, url, repo_short in prs:
         put_node(
