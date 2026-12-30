@@ -652,16 +652,17 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
         for cid in proj.get("concepts", []):
             link(proj["node_id"], "DEMONSTRATES", cid)
 
-    # 6. Verified Open-Source Pull Requests (exact status verified Dec 20, 2026)
+    # 6. Verified Open-Source Pull Requests (exact status verified Dec 30, 2026)
     prs = [
-        ("pr:perplexity_ai_111", "cyberpradeep/perplexity-ai #111", "merged", "https://github.com/cyberpradeep/perplexity-ai/pull/111", "perplexity-ai"),
-        ("pr:perplexity_ai_116", "cyberpradeep/perplexity-ai #116", "merged", "https://github.com/cyberpradeep/perplexity-ai/pull/116", "perplexity-ai"),
+        ("pr:perplexity_ai_111", "helallao/perplexity-ai #111", "merged", "https://github.com/helallao/perplexity-ai/pull/111", "perplexity-ai"),
+        ("pr:perplexity_ai_116", "helallao/perplexity-ai #116", "merged", "https://github.com/helallao/perplexity-ai/pull/116", "perplexity-ai"),
+        ("pr:perplexity_ai_117", "helallao/perplexity-ai #117", "merged", "https://github.com/helallao/perplexity-ai/pull/117", "perplexity-ai"),
         ("pr:openhands_20009", "OpenHands/OpenHands #20009", "open", "https://github.com/OpenHands/OpenHands/pull/20009", "OpenHands"),
         ("pr:openhands_20545", "OpenHands/OpenHands #20545", "open", "https://github.com/OpenHands/OpenHands/pull/20545", "OpenHands"),
         ("pr:harness2_159", "google-research/harness2 #159 (Windows compatibility fix)", "open", "https://github.com/google-research/harness2/pull/159", "harness2"),
         ("pr:harness2_160", "google-research/harness2 #160 (--bench local support)", "open", "https://github.com/google-research/harness2/pull/160", "harness2"),
         ("pr:harness2_205", "google-research/harness2 #205", "open", "https://github.com/google-research/harness2/pull/205", "harness2"),
-        ("pr:awesome_agent_skills_432", "awesome-agent-skills #432", "open", "https://github.com/VoltAgent/awesome-agent-skills/pull/432", "awesome-agent-skills"),
+        ("pr:awesome_agent_skills_432", "VoltAgent/awesome-agent-skills #432", "merged", "https://github.com/VoltAgent/awesome-agent-skills/pull/432", "awesome-agent-skills"),
     ]
     for pr_id, title, state, url, repo_short in prs:
         put_node(
@@ -670,7 +671,7 @@ def seed_okf_graph(store: OKFStore, force: bool = False) -> Dict[str, int]:
             title=title,
             summary=f"Pull request {title} — current status: {state}.",
             aliases=[title, repo_short, f"PR #{pr_id.rsplit('_', 1)[-1]}"],
-            attributes={"repo": repo_short, "state": state, "url": url, "verified_date": "2026-12-20"},
+            attributes={"repo": repo_short, "state": state, "url": url, "verified_date": "2026-12-30"},
             visibility="public",
             maturity="verified",
             source="github_verified",
